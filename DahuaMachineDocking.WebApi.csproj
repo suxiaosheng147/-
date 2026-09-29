@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DahuaMachineDocking.WebApi</RootNamespace>
+    <AssemblyName>DahuaMachineDocking.WebApi</AssemblyName>
+    <!-- 支持三种部署方式：Windows 服务 / 计划任务 / IIS。
+         IIS 场景走进程外托管，把大华原生 dll 隔离在独立 dotnet 进程里。 -->
+    <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
+    <!-- 业务代码移植自 Dahua.Face-DaHuaMachineDocking，沿用其宽松的告警策略；
+         CS15xx 是移植的 SDK 封装里 XML 注释格式问题（开了文档生成后才校验），一并压掉 -->
+    <NoWarn>$(NoWarn);CS1570;CS1571;CS1572;CS1573;CS1574;CS1580;CS1584;CS1587;CS1591;CS0419;CS1998;CS8600;CS8601;CS8602;CS8603;CS8604;CS8605;CS8618;CS8625;CS8632;CS0649;CS0168;CS0219;SYSLIB0022;SYSLIB0023;CA1416</NoWarn>
+    <!-- 生成 XML 文档，Swagger UI 才能显示字段与接口的中文说明 -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="log4net" Version="3.3.1" />
+    <PackageReference Include="NCrontab.Signed" Version="3.3.3" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="SkiaSharp" Version="3.116.1" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.7" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.4.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.11" />
+    <!-- Windows 服务托管支持（AddWindowsService）：设置内容根 + 写 Windows 事件日志 -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="log4net.config">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- 大华原生依赖：由 P/Invoke 在运行时加载，必须与程序集同目录 -->
+  <ItemGroup>
+    <None Include="NativeDlls\*.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
+
+  <!-- 移植代码的命名空间是 DaHuaMachineDocking（大写 H），与本项目自身的 DahuaMachineDocking.WebApi 区分开 -->
+  <ItemGroup>
+    <Using Include="DaHuaMachineDocking" />
+    <Using Include="DaHuaMachineDocking.Model" />
+    <Using Include="DaHuaMachineDocking.Distribute" />
+    <Using Include="DaHuaMachineDocking.Customize" />
+    <Using Include="DahuaMachineDocking.Customize" />
+    <Using Include="DahuaMachineDocking.WebApi.Services" />
+    <Using Include="DahuaMachineDocking.WebApi.Dtos" />
+    <Using Include="DahuaMachineDocking.WebApi.Data" />
+    <Using Include="ISUPSDK.NETCore.Model" />
+  </ItemGroup>
+
+</Project>
