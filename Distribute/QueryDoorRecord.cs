@@ -1,4 +1,5 @@
-﻿using DaHuaMachineDocking.Model;
+using DaHuaMachineDocking.Model;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using ISUPSDK.NETCore.Model;
 using NetSDKCS;
 using System.Runtime.InteropServices;
@@ -88,7 +89,7 @@ namespace DaHuaMachineDocking.Distribute
                             DateTime? shuaTime = null;
                             try
                             {
-                                shuaTime = info.stuTime.ToDateTime().AddHours(8);
+                                shuaTime = DeviceTime.ToLocal(info.stuTime.ToDateTime());
                             }
                             catch (Exception)
                             {
@@ -232,7 +233,7 @@ namespace DaHuaMachineDocking.Distribute
             // 入参校验
             if (lLoginID == IntPtr.Zero || string.IsNullOrWhiteSpace(remoteFileName) || string.IsNullOrWhiteSpace(photoPath))
             {
-                Console.WriteLine("下载图片失败：参数无效");
+                LogHelper.Error("下载图片失败：参数无效");
                 return ("","");
             }
 
@@ -276,7 +277,7 @@ namespace DaHuaMachineDocking.Distribute
                 if (!success || outParam.dwRetFileBufLen <= 0)
                 {
                     string errorCode = NETClient.GetLastError(); 
-                    Console.WriteLine($"下载图片失败：SDK调用失败，错误码：{errorCode:X8}");
+                    LogHelper.Error($"下载图片失败：SDK调用失败，错误码：{errorCode:X8}");
                     return ("", "");
                 }
 
@@ -287,12 +288,12 @@ namespace DaHuaMachineDocking.Distribute
                 // 写入本地文件
                 File.WriteAllBytes(localFilePath, fileData);
 
-                Console.WriteLine($"图片下载成功：{localFilePath}");
+                LogHelper.Error($"图片下载成功：{localFilePath}");
                 return (fileNameWithoutExt, localFilePath);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"下载图片异常：{ex.Message}");
+                LogHelper.Error($"下载图片异常：{ex.Message}");
                 return ("", "");
             }
             finally

@@ -1,4 +1,4 @@
-﻿
+
 
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
@@ -39,7 +39,7 @@ namespace DaHuaMachineDocking
 
         public int? CompanyID { get; set; }
         /// <summary>
-        /// 海康机器是否开启Http监听
+        /// 平台机器是否开启 Http 监听
         /// </summary>
         public int MachineNum { get; set; }
 
@@ -79,7 +79,7 @@ namespace DaHuaMachineDocking
         /// </summary>
         public int? ReadCardMachine { get; set; }
         /// <summary>
-        /// 海康机器登录ID
+        /// 平台机器登录 ID
         /// </summary>
         public int? HKLoginId { get; set; }
 
@@ -601,7 +601,7 @@ namespace DaHuaMachineDocking
 
    
     /// <summary>
-    /// 海康请假同步数据
+    /// 平台请假同步数据
     /// </summary>
     public class HaiKangLeaveSyncData
     {
@@ -645,7 +645,7 @@ namespace DaHuaMachineDocking
         public List<int> HolidayGroupCode { get; set; } = [];
     }
     /// <summary>
-    /// 海康请假恢复同步数据
+    /// 平台请假恢复同步数据
     /// </summary>
     public class HaiKangLeaveResetSyncData
     {

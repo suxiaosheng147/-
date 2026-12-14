@@ -87,6 +87,32 @@ namespace DahuaMachineDocking.WebApi.Services
         }
 
         /// <summary>
+        /// 取设备级取消令牌（设备下线时会被取消），供进行中的 SDK 调用快速退出。
+        /// 令牌源可能已被释放，取不到时返回 <see cref="CancellationToken.None"/>。
+        /// </summary>
+        public CancellationToken GetDeviceToken(string? deviceSn)
+        {
+            if (string.IsNullOrWhiteSpace(deviceSn))
+            {
+                return CancellationToken.None;
+            }
+
+            if (!DeviceTasks.TryGetValue(deviceSn.Trim(), out var cts))
+            {
+                return CancellationToken.None;
+            }
+
+            try
+            {
+                return cts.Token;
+            }
+            catch (ObjectDisposedException)
+            {
+                return CancellationToken.None;
+            }
+        }
+
+        /// <summary>
         /// 清空全部登记（程序退出时使用）。
         /// </summary>
         public void ClearAll()

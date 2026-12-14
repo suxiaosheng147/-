@@ -1,4 +1,4 @@
-﻿using NetSDKCS;
+using NetSDKCS;
 using System;
 using System.Runtime.InteropServices;
 
@@ -59,7 +59,7 @@ namespace DaHuaMachineDocking.Distribute
                     for (int i = 0; i < stuOutErrArray.Length; i++)
                     {
                         failMsg += GetFailCodeMsg(stuOutErrArray[i].emCode);
-                        Console.WriteLine(GetFailCodeMsg(stuOutErrArray[i].emCode));
+                        LogHelper.Info(GetFailCodeMsg(stuOutErrArray[i].emCode));
                     }
                 }
 
@@ -236,7 +236,7 @@ namespace DaHuaMachineDocking.Distribute
                     for (int i = 0; i < stuOutErrArray.Length; i++)
                     {
                         failMsg += GetFailCodeMsg(stuOutErrArray[i].emCode);
-                        Console.WriteLine(GetFailCodeMsg(stuOutErrArray[i].emCode));
+                        LogHelper.Info(GetFailCodeMsg(stuOutErrArray[i].emCode));
                     }
                 }
 
@@ -275,7 +275,7 @@ namespace DaHuaMachineDocking.Distribute
                     for (int i = 0; i < stuOutErrArray.Length; i++)
                     {
                         failMsg += GetFailCodeMsg(stuOutErrArray[i].emCode);
-                        Console.WriteLine(GetFailCodeMsg(stuOutErrArray[i].emCode));
+                        LogHelper.Info(GetFailCodeMsg(stuOutErrArray[i].emCode));
                     }
                 }
 
@@ -338,7 +338,7 @@ namespace DaHuaMachineDocking.Distribute
                     for (int i = 0; i < stuOutErrArray.Length; i++)
                     {
                         failMsg += GetFailCodeMsg(stuOutErrArray[i].emCode);
-                        Console.WriteLine(GetFailCodeMsg(stuOutErrArray[i].emCode));
+                        LogHelper.Info(GetFailCodeMsg(stuOutErrArray[i].emCode));
                     }
                 }
 
@@ -429,7 +429,7 @@ namespace DaHuaMachineDocking.Distribute
                     for (int i = 0; i < stuOutErrArray.Length; i++)
                     {
                         failMsg += GetFailCodeMsg(stuOutErrArray[i].emCode);
-                        Console.WriteLine(GetFailCodeMsg(stuOutErrArray[i].emCode));
+                        LogHelper.Error(GetFailCodeMsg(stuOutErrArray[i].emCode));
                     }
                 }
 

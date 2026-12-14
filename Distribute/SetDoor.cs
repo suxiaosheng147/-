@@ -1,4 +1,4 @@
-﻿using NetSDKCS;
+using NetSDKCS;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -7,6 +7,9 @@ namespace DaHuaMachineDocking.Distribute
     internal class SetDoor
     {
         private readonly static string CFG_CMD_ACCESSTIMESCHEDULE = "AccessTimeSchedule";
+
+        /// <summary>门禁事件配置（对应 NET_CFG_ACCESS_EVENT_INFO，含 emState 运行状态）。</summary>
+        private readonly static string CFG_CMD_ACCESS_EVENT = "AccessControl";
 
         /// <summary>
         /// 周计划模板名称字段长度（NET_CFG_ACCESS_TIMESCHEDULE_INFO.szName，字节）
@@ -66,7 +69,7 @@ namespace DaHuaMachineDocking.Distribute
                 if (!bRet)
                 {
                     
-                    Console.WriteLine("获取失败！"+ NETClient.GetLastError());
+                    LogHelper.Error("获取失败！"+ NETClient.GetLastError());
                 }
                 else
                 {
@@ -88,6 +91,45 @@ namespace DaHuaMachineDocking.Distribute
         /// <param name="loginID"></param>
         /// <param name="data"></param>
         /// <returns></returns>
+        /// <summary>
+        /// 设置门禁运行状态（正常 / 常开 / 常闭）。
+        /// 先读当前配置（<c>NET_CFG_ACCESS_EVENT_INFO</c>），只改 <c>emState</c> 再写回，
+        /// 避免覆盖同结构体里的其他门禁参数。
+        /// </summary>
+        public static (bool Ok, string? Error) SetAccessState(IntPtr loginID, int channel, EM_CFG_ACCESS_STATE state)
+        {
+            SdkGuard.ThrowIfInvalid(loginID, "SetDoor.SetAccessState");
+
+            try
+            {
+                object raw = new object();
+
+                if (!NETClient.GetNewDevConfig(
+                        loginID, channel, CFG_CMD_ACCESS_EVENT, ref raw, typeof(NET_CFG_ACCESS_EVENT_INFO), 10000))
+                {
+                    return (false, NETClient.GetLastError());
+                }
+
+                var config = (NET_CFG_ACCESS_EVENT_INFO)raw;
+
+                if (config.emState == state)
+                {
+                    return (true, null);
+                }
+
+                config.emState = state;
+
+                return NETClient.SetNewDevConfig(
+                    loginID, channel, CFG_CMD_ACCESS_EVENT, (object)config, typeof(NET_CFG_ACCESS_EVENT_INFO), 10000)
+                    ? (true, null)
+                    : (false, NETClient.GetLastError());
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
+        }
+
         public static bool SetTime(IntPtr loginID, DoorData data)
         {
             return SetTime(loginID, data, out _);
@@ -209,7 +251,7 @@ namespace DaHuaMachineDocking.Distribute
             catch (Exception ex)
             {
                 // 仅用于结果回填，序列化失败不影响下发
-                Console.WriteLine("构造周计划下发内容失败！" + ex.Message);
+                LogHelper.Error("构造周计划下发内容失败！" + ex.Message);
                 return string.Empty;
             }
         }
@@ -257,7 +299,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-                Console.WriteLine("构造周计划时间点下发内容失败！" + ex.Message);
+                LogHelper.Error("构造周计划时间点下发内容失败！" + ex.Message);
                 return string.Empty;
             }
         }
@@ -441,18 +483,18 @@ namespace DaHuaMachineDocking.Distribute
                 if (!bRet)
                 {
                     error = NETClient.GetLastError();
-                    Console.WriteLine("设置失败！SetConfig");
+                    LogHelper.Error("设置失败！SetConfig");
                 }
             }
             catch (NETClientExcetion nex)
             {
                 error = nex.Message;
-                Console.WriteLine(nex.Message);
+                LogHelper.Error(nex.Message);
             }
             catch (Exception ex)
             {
                 error = ex.Message;
-               Console.WriteLine("设置失败！SetConfig"+ ex.Message);
+               LogHelper.Error("设置失败！SetConfig"+ ex.Message);
             }
             return bRet;
         }
@@ -552,7 +594,7 @@ namespace DaHuaMachineDocking.Distribute
             {
                 detail.Success = false;
                 detail.ErrorMessage = $"非法的假日组序号：{group?.HolidayGroupNo}";
-                Console.WriteLine($"设置假日组失败！{detail.ErrorMessage}");
+                LogHelper.Error($"设置假日组失败！{detail.ErrorMessage}");
                 return false;
             }
 
@@ -598,7 +640,7 @@ namespace DaHuaMachineDocking.Distribute
 
             if (!ret)
             {
-                Console.WriteLine($"设置假日组失败！序号：{groupIndex}，{NETClient.GetLastError()}");
+                LogHelper.Error($"设置假日组失败！序号：{groupIndex}，{NETClient.GetLastError()}");
             }
             return ret;
         }
@@ -636,7 +678,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-                Console.WriteLine("构造假日组下发内容失败！" + ex.Message);
+                LogHelper.Error("构造假日组下发内容失败！" + ex.Message);
                 return string.Empty;
             }
         }
@@ -656,7 +698,7 @@ namespace DaHuaMachineDocking.Distribute
             {
                 detail.Success = false;
                 detail.ErrorMessage = $"非法的假日计划序号：{period?.HolidayPlanNo}";
-                Console.WriteLine($"设置假日计划失败！{detail.ErrorMessage}");
+                LogHelper.Error($"设置假日计划失败！{detail.ErrorMessage}");
                 return false;
             }
 
@@ -701,7 +743,7 @@ namespace DaHuaMachineDocking.Distribute
 
             if (!ret)
             {
-                Console.WriteLine($"设置假日计划失败！序号：{planIndex}，{NETClient.GetLastError()}");
+                LogHelper.Error($"设置假日计划失败！序号：{planIndex}，{NETClient.GetLastError()}");
             }
             return ret;
         }
@@ -750,7 +792,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-                Console.WriteLine("构造假日计划下发内容失败！" + ex.Message);
+                LogHelper.Error("构造假日计划下发内容失败！" + ex.Message);
                 return string.Empty;
             }
         }

@@ -1,15 +1,19 @@
+using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Dtos;
-using ISUPSDK.NETCore.Model;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DahuaMachineDocking.WebApi.Controllers
 {
     /// <summary>
-    /// 设备类接口基类：统一「设备标识 DeviceSn 必填 + 设备必须在线」的校验、任务入队与返回结构。
-    /// 所有接口统一返回 OutputModel&lt;T&gt;，业务结果由 Status/ErrType/Message 表达。
+    /// 设备类接口基类：统一「设备标识必填 + 设备在线」校验、任务受理凭据与错误语义。
+    ///
+    /// <para>
+    /// 契约（E 批次）：统一返回 <see cref="ApiResponse{T}"/>；参数/前置条件不满足抛
+    /// <see cref="DahuaApiException"/>（HTTP 400），由 <c>ApiExceptionMiddleware</c> 统一输出。
+    /// <b>请求体字段与设备侧参数保持不变</b>。
+    /// </para>
     /// </summary>
     [ApiController]
-    [Route("api/v1/[controller]")]
     [Produces("application/json")]
     public abstract class DeviceApiControllerBase : ControllerBase
     {
@@ -24,65 +28,63 @@ namespace DahuaMachineDocking.WebApi.Controllers
             Tasks = tasks;
         }
 
-        /// <summary>
-        /// 按设备标识解析在线设备；失败时通过 <paramref name="error"/> 给出提示信息。
-        /// </summary>
-        protected bool TryResolveDevice(string? deviceSn, out im_machine machine, out string? error)
+        /// <summary>按设备标识解析在线设备；失败抛 400。</summary>
+        protected im_machine ResolveDevice(string? deviceSn)
         {
-            machine = null!;
-            error = null;
-
             if (string.IsNullOrWhiteSpace(deviceSn))
             {
-                error = "设备标识 DeviceSn 必填";
-                return false;
+                throw new DahuaApiException("设备标识 DeviceSn 必填", StatusCodes.Status400BadRequest);
             }
 
-            if (!Devices.EnsureOnline(deviceSn, out machine, out var reason))
+            if (!Devices.EnsureOnline(deviceSn, out var machine, out var reason))
             {
-                error = reason;
-                return false;
+                throw new DahuaApiException(reason, StatusCodes.Status400BadRequest);
             }
 
-            return true;
+            return machine;
         }
 
-        /// <summary>
-        /// 校验人员类型；失败时通过 <paramref name="error"/> 给出提示信息。
-        /// </summary>
-        protected bool TryResolvePrefix(string? personType, out string prefix, out string? error)
+        /// <summary>校验人员类型并转成设备侧前缀；失败抛 400。</summary>
+        protected static string ResolvePrefix(string? personType)
         {
-            error = null;
-
             try
             {
-                prefix = PersonTypes.ToDevicePrefix(personType);
-                return true;
+                return PersonTypes.ToDevicePrefix(personType);
             }
             catch (ArgumentException ex)
             {
-                prefix = string.Empty;
-                error = ex.Message;
-                return false;
+                throw new DahuaApiException(ex.Message, StatusCodes.Status400BadRequest);
             }
         }
 
-        /// <summary>
-        /// 构造任务受理凭据
-        /// </summary>
+        /// <summary>构造任务受理凭据。</summary>
         protected static EnqueueTaskResult Receipt(DeviceTask task) => new()
         {
             TaskId = task.TaskId,
             DeviceSn = task.DeviceSn,
             TaskType = task.TaskType,
             Status = task.Status,
-            DetailUrl = $"/api/v1/task/{task.TaskId}"
+            DetailUrl = $"/api/tasks/{task.TaskId}"
         };
 
-        /// <summary>
-        /// 统一的任务受理结果（下发接口使用）
-        /// </summary>
-        protected static OutputModel<EnqueueTaskResult> AcceptedTask(DeviceTask task, string message = "任务已受理")
-            => OutputModel.Ok(Receipt(task), message);
+        /// <summary>任务受理结果（下发接口使用）。</summary>
+        protected static ApiResponse<EnqueueTaskResult> Accepted(DeviceTask task, string message = "任务已受理")
+            => ApiResponse<EnqueueTaskResult>.Ok(Receipt(task), message);
+
+        /// <summary>批量明细条数校验（上限取 <c>Dahua:DeviceOps:MaxBatchSize</c>，0 = 不限）。</summary>
+        protected static void EnsureBatchSize(int count, int max)
+        {
+            if (count <= 0)
+            {
+                throw new DahuaApiException("批量明细 Items 至少 1 条", StatusCodes.Status400BadRequest);
+            }
+
+            if (max > 0 && count > max)
+            {
+                throw new DahuaApiException(
+                    $"单次批量最多 {max} 条，收到 {count} 条（可调大 Dahua:DeviceOps:MaxBatchSize）",
+                    StatusCodes.Status400BadRequest);
+            }
+        }
     }
 }

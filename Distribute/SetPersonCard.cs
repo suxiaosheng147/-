@@ -1,4 +1,4 @@
-﻿using NetSDKCS;
+using NetSDKCS;
 using System.Runtime.InteropServices;
 namespace DaHuaMachineDocking.Distribute
 {
@@ -34,7 +34,7 @@ namespace DaHuaMachineDocking.Distribute
                 if (failcode.emCode == EM_FAILCODE.NOERROR)
                 {
                     ErrorMessage = NETClient.GetLastError();
-                    Console.WriteLine(ErrorMessage);
+                    LogHelper.Error(ErrorMessage);
                 }
                 else
                 {
@@ -56,7 +56,7 @@ namespace DaHuaMachineDocking.Distribute
                     if (!data.Success)
                     {
                         ErrorMessage = GetFailCodeMsg(failcode.emCode);
-                        Console.WriteLine(ErrorMessage);
+                        LogHelper.Error(ErrorMessage);
                     }
 
                 }
@@ -126,7 +126,7 @@ namespace DaHuaMachineDocking.Distribute
                 if (failcode.emCode == EM_FAILCODE.NOERROR)
                 {
                     ErrorMessage = NETClient.GetLastError();
-                    //Console.WriteLine(ErrorMessage);
+                    //LogHelper.Error(ErrorMessage);
                 }
                 else
                 {

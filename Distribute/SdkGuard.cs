@@ -11,6 +11,21 @@ namespace DaHuaMachineDocking.Distribute
     /// </summary>
     public static class SdkGuard
     {
+        private static int _slowCallThresholdMs = 3000;
+
+        /// <summary>
+        /// 慢调用告警阈值（毫秒）；启动时由 <c>Dahua:DeviceOps:SlowCallThresholdMs</c> 设置。
+        /// </summary>
+        public static int SlowCallThresholdMs
+        {
+            get => Volatile.Read(ref _slowCallThresholdMs);
+            set => Volatile.Write(ref _slowCallThresholdMs, Math.Max(value, 100));
+        }
+
+        /// <summary>按配置初始化（启动时调用一次）。</summary>
+        public static void Configure(DahuaMachineDocking.WebApi.Options.DeviceOpsOptions options)
+            => SlowCallThresholdMs = options.SlowCallThresholdMs;
+
         /// <summary>
         /// 校验登录句柄；无效时返回 false 并给出可直接回传的原因。
         /// </summary>
@@ -89,9 +104,10 @@ namespace DaHuaMachineDocking.Distribute
         private static void LogIfSlow(string operation, Stopwatch watch)
         {
             long elapsed = watch.ElapsedMilliseconds;
-            if (elapsed > 3000)
+            if (elapsed > SlowCallThresholdMs)
             {
-                LogHelper.Info($"[SdkGuard] {operation} 耗时较长：{elapsed}ms");
+                // 慢调用是性能信号，不是错误
+                LogHelper.Warn($"[SdkGuard] {operation} 耗时较长：{elapsed}ms");
             }
         }
     }

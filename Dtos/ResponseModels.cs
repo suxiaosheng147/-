@@ -71,9 +71,6 @@ namespace DahuaMachineDocking.WebApi.Dtos
         /// <summary>记录条数</summary>
         public int Count { get; set; }
 
-        /// <summary>是否已推送到事件回传地址</summary>
-        public bool Reported { get; set; }
-
         /// <summary>门禁记录明细</summary>
         public List<Events> Records { get; set; } = new();
     }
@@ -110,15 +107,30 @@ namespace DahuaMachineDocking.WebApi.Dtos
         /// <summary>执行失败数量</summary>
         public int Failed { get; set; }
 
+        /// <summary>已取消数量</summary>
+        public int Canceled { get; set; }
+
         /// <summary>任务表保留上限（超出后清理最旧的已结束任务）</summary>
         public int MaxRetained { get; set; }
+
+        /// <summary>待回执数量（队列模式：任务已结束，结果还没回传平台）</summary>
+        public int ReceiptPending { get; set; }
+
+        /// <summary>回执失败数量（重试次数用尽，需要人工介入）</summary>
+        public int ReceiptFailed { get; set; }
+    }
+
+    /// <summary>回执重发结果（队列模式）</summary>
+    public class ReceiptRetryResult
+    {
+        /// <summary>本次重置为"待回执"的任务条数</summary>
+        public int Reset { get; set; }
     }
 
     /// <summary>
     /// 任务执行结果明细（随任务详情返回，具体字段视任务类型而定）
     /// </summary>
-    public class TaskResultData
-    {
+    public class TaskResultData    {
         /// <summary>设备标识（设备 SN / 平台机器编号）</summary>
         public string? DeviceSn { get; set; }
 

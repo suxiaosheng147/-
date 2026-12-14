@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Services;
 using NetSDKCS;
 
@@ -16,18 +17,21 @@ namespace DahuaMachineDocking.Customize
     {
         private readonly DeviceManager _devices;
         private readonly DahuaSdkService _sdkService;
+        private readonly DeviceSessionRegistry _sessions;
         private readonly ConcurrentDictionary<string, int> _failures = new(StringComparer.OrdinalIgnoreCase);
         private readonly int _maxFailures;
 
         public DeviceWatchdogJob(
             DeviceManager devices,
             DahuaSdkService sdkService,
+            DeviceSessionRegistry sessions,
             IConfiguration configuration,
             ILogger<DeviceWatchdogJob> logger)
             : base(configuration, logger, "Crontab:DeviceWatchdog", "设备看门狗（主动探活）")
         {
             _devices = devices;
             _sdkService = sdkService;
+            _sessions = sessions;
             _maxFailures = configuration.GetValue("DeviceWatchdog:MaxFailures", 3);
         }
 
@@ -50,11 +54,15 @@ namespace DahuaMachineDocking.Customize
                 if (alive)
                 {
                     _failures.TryRemove(machine.MachineSN, out _);
+                    // 探活成功：会话恢复健康，后续调用不再快速失败
+                    _sessions.Get(machine.MachineSN).MarkHealthy();
                     continue;
                 }
 
                 int failureCount = _failures.AddOrUpdate(machine.MachineSN, 1, (_, current) => current + 1);
-                LogHelper.Error($"设备{machine.MachineSN} 探活失败（第 {failureCount}/{_maxFailures} 次）");
+                _sessions.Get(machine.MachineSN).MarkDegraded();
+                // 单次探活失败只告警；连续失败达到阈值才升级为错误（下面那行）
+                LogHelper.Warn($"设备{machine.MachineSN} 探活失败（第 {failureCount}/{_maxFailures} 次）");
 
                 if (failureCount >= _maxFailures)
                 {
@@ -63,6 +71,7 @@ namespace DahuaMachineDocking.Customize
 
                     // 注销会 Logout + 移出设备池 + 批量失败该设备未完成的任务
                     _sdkService.RemoveDevice(machine.MachineSN);
+                    _sessions.Remove(machine.MachineSN);
                 }
             }
         }

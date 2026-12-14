@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <PackageReference Include="log4net" Version="3.3.1" />
+    <!-- ILogger → log4net 单一出口（应用日志与历史 LogHelper 走同一套 appender） -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Log4Net.AspNetCore" Version="8.0.0" />
     <PackageReference Include="NCrontab.Signed" Version="3.3.3" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="SkiaSharp" Version="3.116.1" />
@@ -26,6 +28,12 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.4.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.11" />
+    <!-- 任务库 / 事件库 / 鉴权库可切 MySQL（配置 Dahua:TaskQueue:Provider=MySql 时启用） -->
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.3" />
+    <!-- 事件队列：MSMQ（Windows 消息队列，走 mqrt.dll）-->
+    <PackageReference Include="Experimental.System.Messaging" Version="1.1.0" />
+    <!-- 事件队列：RabbitMQ（AMQP 0-9-1）-->
+    <PackageReference Include="RabbitMQ.Client" Version="6.8.1" />
     <!-- Windows 服务托管支持（AddWindowsService）：设置内容根 + 写 Windows 事件日志 -->
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
   </ItemGroup>
@@ -37,6 +45,12 @@
     <None Update="log4net.config">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+  </ItemGroup>
+
+  <!-- 内置静态页面（wwwroot/events.html）：随生成复制到输出目录，
+       保证以 bin 目录为工作目录启动时（服务/计划任务）也能访问。 -->
+  <ItemGroup>
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- 大华原生依赖：由 P/Invoke 在运行时加载，必须与程序集同目录 -->

@@ -1,0 +1,1 @@
+{"schema_version":1,"task_id":"5ce99ea565669290--pwsh-14","job_id":"pwsh-14","session_id":"","state":"failed","runtime_state":"exited","runtime_lease_until":"0001-01-01T00:00:00Z","version":7,"created_at":"2026-12-11T15:37:58.6396163+08:00","updated_at":"2026-12-11T15:38:27.0558203+08:00","error_code":"job_failed"}

@@ -1,0 +1,39 @@
+namespace DahuaMachineDocking.WebApi.Options
+{
+    /// <summary>
+    /// 队列模式配置（配置节 <c>QueueMode</c>）。
+    ///
+    /// <para>
+    /// 关闭（默认）时保持改造前行为：<c>SyncInformation</c> / <c>SyncAuthRuleInformation</c> 在定时任务
+    /// 线程里逐条直调 SDK，并立即回传平台结果。
+    /// </para>
+    /// <para>
+    /// 开启后改为队列模式：人员 / 门禁 / 请假的设备写操作先落库到任务库（<c>DeviceTaskQueue</c>），
+    /// 由后台任务消费者异步下发；平台回执由 <c>Customize/PlatformReceiptJob</c> 在同一批任务全部结束后
+    /// 聚合成平台要求的报文再回传。<b>入队失败仍立即回执失败</b>，平台不会因为入队异常而卡住。
+    /// </para>
+    /// </summary>
+    public sealed class QueueModeOptions
+    {
+        /// <summary>配置节名。</summary>
+        public const string SectionName = "QueueMode";
+
+        /// <summary>是否启用队列模式（默认关闭，保持改造前行为）。</summary>
+        public bool Enabled { get; set; }
+
+        /// <summary>
+        /// 回执等待上限（分钟）：同一批任务超过该时长仍未全部结束，
+        /// 就按当前结果回执（未结束的任务按失败回执），避免设备长期离线把回执无限期拖住。
+        /// </summary>
+        public int ReceiptTimeoutMinutes { get; set; } = 60;
+
+        /// <summary>单轮回执最多处理的任务条数。</summary>
+        public int ReceiptBatchSize { get; set; } = 500;
+
+        /// <summary>回执失败后的重试间隔基数（秒），第 N 次重试前等待 N×该值。</summary>
+        public int ReceiptRetrySeconds { get; set; } = 60;
+
+        /// <summary>回执最大尝试次数（含首次），超限后置为失败并停止重试。</summary>
+        public int ReceiptMaxAttempts { get; set; } = 5;
+    }
+}

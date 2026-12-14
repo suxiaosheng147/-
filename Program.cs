@@ -1,15 +1,28 @@
-using DahuaMachineDocking;
-using DahuaMachineDocking.Customize;
-using DahuaMachineDocking.WebApi.Data;
-using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Services;
-using ISUPSDK.NETCore.Model;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.OpenApi.Models;
+using DahuaMachineDocking.WebApi.Modules;
+using DahuaMachineDocking.WebApi.Options;
+
+// ---------------------------------------------------------------------------------------------
+// 大华设备对接 Web API
+//
+// 这里只做编排：按依赖顺序注册模块 → 装配管道 → 启动。
+//   DahuaSettingsModule        业务配置（Settings 节 + WebCheckCode 解密）
+//   DahuaLoggingModule         日志配置 + 目录清理
+//   DahuaSdkModule             SDK 生命周期 + 设备池
+//   DahuaDeviceOpsModule       设备交互门面（会话串行/超时/错误分类/能力）
+//   DahuaScheduleModule        定时任务（同步 / 考勤回补 / 看门狗 / 校时 / 媒体清理）
+//   DahuaTaskModule            异步下发任务（任务库 + 队列 + 执行器 + 队列模式平台回执）
+//   DahuaEventStoreModule      事件库（三 Provider）
+//   DahuaEventQueueModule      事件队列（None / Msmq / RabbitMq）+ Spool
+//   DahuaEventPipelineModule   事件消费 / 转发 / 历史对账
+//   DahuaApiAuthModule         接口鉴权
+//   DahuaApiModule             Web 宿主（CORS / JSON / Swagger / 异常 / 静态文件）
+//
+// 设备交互层（NetSDKCS、Distribute/*、Customize/SyncInformation）不在改造范围内：
+// 设备侧参数、报文格式、UserID 规则与时间修正保持原样。
+// ---------------------------------------------------------------------------------------------
 
 // Windows 服务 / 计划任务方式下，进程的工作目录不是程序目录（服务是 C:\Windows\System32）。
-// 统一切到程序目录：保证所有相对路径（log4net 日志等）都落在程序目录下。
+// 统一切到程序目录：保证所有相对路径（log4net 日志、任务库等）都落在程序目录下。
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
 // 显式指定内容根，确保 appsettings.json 等文件按程序目录查找。
@@ -26,159 +39,63 @@ builder.Services.AddWindowsService(options =>
     options.ServiceName = "DahuaMachineDocking";
 });
 
-#region 配置绑定与解密
+// 日志：清空内置 provider，全进程统一走 log4net（log4net.config）
+// —— ILogger 与历史 LogHelper 都写同一套 appender，避免"控制台一套、文件一套"。
+builder.Logging.ClearProviders();
+builder.Logging.AddLog4Net("log4net.config", watch: true);
 
-var settings = builder.Configuration.GetSection("Settings").Get<Settings>() ?? new Settings();
+#region 模块注册（顺序即依赖顺序）
 
-try
-{
-    if (!string.IsNullOrWhiteSpace(settings.WebCheckCode))
-    {
-        // 解密密钥可在配置中覆盖，默认沿用原项目
-        string key = string.IsNullOrWhiteSpace(settings.WebCheckCodeKey) ? "7ijn5tgb" : settings.WebCheckCodeKey!;
-        settings.WebCheckCode1 = Common.Decrypt(settings.WebCheckCode!, key);
-    }
-}
-catch (Exception ex)
-{
-    LogHelper.Error("WebCheckCode 解密失败：", ex);
-    settings.WebCheckCode1 = settings.WebCheckCode ?? string.Empty;
-}
+// 配置与日志：无依赖，最先
+builder.Services.AddDahuaSettings(builder.Configuration);
+builder.Services.AddDahuaLogging(builder.Configuration);
 
-builder.Services.AddSingleton(settings);
+// 设备接入：SDK 生命周期 + 设备池
+builder.Services.AddDahuaSdk(builder.Configuration);
 
-#endregion
+// 设备交互门面：依赖设备池（会话句柄每次实时取）
+builder.Services.AddDahuaDeviceOps(builder.Configuration);
 
-#region 设备接入与定时任务
+// 定时任务：依赖设备池 + 门面
+builder.Services.AddDahuaSchedule(builder.Configuration);
 
-builder.Services.AddSingleton<DeviceManager>();
-builder.Services.AddSingleton<DahuaSdkService>();
+// 下发任务：依赖门面（任务执行走 DeviceOps）
+builder.Services.AddDahuaTasks(builder.Configuration);
 
-// 长驻服务：停机时给 SDK 留足时间逐台 Logout 再做 Cleanup（默认 5 秒往往不够）
-builder.Services.Configure<HostOptions>(options =>
-{
-    options.ShutdownTimeout = TimeSpan.FromSeconds(30);
-});
+// 事件：库 → 队列 → 管道（管道依赖前两者）
+builder.Services.AddDahuaEventStore(builder.Configuration);
+builder.Services.AddDahuaEventQueue(builder.Configuration);
+builder.Services.AddDahuaEventPipeline(builder.Configuration);
 
-// 设备主动注册接入（SDK 初始化 + ListenServer 监听）
-builder.Services.AddHostedService<DahuaSdkHostedService>();
+// 宿主：鉴权在控制器映射之前挂中间件
+builder.Services.AddDahuaApiAuth(builder.Configuration);
+builder.Services.AddDahuaApi(builder.Configuration);
 
-// Customize：设备信息同步定时任务（人员/卡/人脸/门禁/请假）
-// 注意：AddHostedService<T>() 只把 T 注册为 IHostedService，不会注册 T 本身。
-// 这里先按具体类型注册单例、再作为后台服务启动，DeviceController 才能注入它手动触发同步。
-builder.Services.AddSingleton<DeviceSyncJob>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<DeviceSyncJob>());
-
-// 定时考勤记录回补
-builder.Services.AddHostedService<AttendanceJob>();
-
-// 设备看门狗：周期主动探活，兜住"掉线回调丢失导致假在线"
-builder.Services.AddHostedService<DeviceWatchdogJob>();
+// 配置启动校验：枚举非法 / 缺连接串 / 关键数值 ≤ 0 会在启动时直接失败并给出明确原因
+builder.Services.AddDahuaOptionsValidation(builder.Configuration);
 
 #endregion
-
-#region 任务存储与消息队列（SQLite / SQL Server）
-
-var storageProvider = builder.Configuration["TaskStorage:Provider"] ?? "Sqlite";
-var storageConnection = builder.Configuration["TaskStorage:ConnectionString"];
-
-builder.Services.AddDbContextFactory<DeviceTaskDbContext>(options =>
-{
-    if (string.Equals(storageProvider, "SqlServer", StringComparison.OrdinalIgnoreCase))
-    {
-        options.UseSqlServer(string.IsNullOrWhiteSpace(storageConnection)
-            ? "Server=.;Database=DahuaTasks;Trusted_Connection=True;TrustServerCertificate=True"
-            : storageConnection);
-    }
-    else
-    {
-        options.UseSqlite(string.IsNullOrWhiteSpace(storageConnection)
-            ? $"Data Source={Path.Combine(AppContext.BaseDirectory, "dahua-tasks.db")}"
-            : storageConnection);
-    }
-});
-
-builder.Services.AddSingleton<DeviceTaskQueue>();
-builder.Services.AddSingleton<DeviceTaskExecutor>();
-
-// 设备消息任务消费者（下发类接口入队后由它落地下发）
-builder.Services.AddHostedService<DeviceTaskWorker>();
-
-#endregion
-
-#region Web API
-
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(options =>
-{
-    options.SwaggerDoc("v1", new OpenApiInfo
-    {
-        Title = "大华设备对接服务 API",
-        Version = "v1",
-        Description = "设备主动注册接入 → 人员/卡/人脸/门禁下发（消息任务模式，返回 TaskId）→ 实时事件监听上传 → 定时考勤记录回补。" +
-                      "所有下发类接口均必须携带设备标识 DeviceSn。"
-    });
-
-    var xmlPath = Path.Combine(AppContext.BaseDirectory, "DahuaMachineDocking.WebApi.xml");
-    if (File.Exists(xmlPath))
-    {
-        options.IncludeXmlComments(xmlPath, includeControllerXmlComments: true);
-    }
-});
-
-// 统一模型校验失败：同样走 OutputModel，HTTP 200，业务结果由 Status 表达
-builder.Services.Configure<ApiBehaviorOptions>(options =>
-{
-    options.InvalidModelStateResponseFactory = context =>
-    {
-        var message = string.Join("；", context.ModelState
-            .Where(kv => kv.Value?.Errors.Count > 0)
-            .Select(kv => kv.Value!.Errors.First().ErrorMessage));
-
-        return new OkObjectResult(
-            OutputModel.Fail(string.IsNullOrWhiteSpace(message) ? "参数校验失败" : message));
-    };
-});
 
 var app = builder.Build();
 
-// 初始化任务存储（首次运行自动建表）
-using (var scope = app.Services.CreateScope())
-{
-    var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<DeviceTaskDbContext>>();
-    await using var db = await dbFactory.CreateDbContextAsync();
-    await db.Database.EnsureCreatedAsync();
-    LogHelper.Info($"任务存储已就绪：{storageProvider}");
-}
+// 把历史 LogHelper 接到统一日志出口（启动早期入队的日志在这里补发）
+LogHelper.Configure(app.Services.GetRequiredService<ILoggerFactory>());
 
-// 统一异常兜底：未捕获异常返回统一结构（HTTP 500 表示服务端错误）
-app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
-{
-    var feature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
-    var error = feature?.Error ?? new Exception("未知错误");
+app.UseDahuaSdk();
+app.UseDahuaEvents();
 
-    LogHelper.Error("请求处理未捕获异常：", error);
+// 存储建表（任务库 / 事件库 / 鉴权库）；失败不阻塞宿主
+await app.EnsureDahuaTaskStorageAsync();
+await app.EnsureDahuaEventStorageAsync();
+await app.EnsureDahuaApiAuthStorageAsync();
 
-    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-    context.Response.ContentType = "application/json; charset=utf-8";
-    await context.Response.WriteAsJsonAsync(OutputModel.Fail($"服务内部错误：{error.Message}"));
-}));
+app.UseDahuaApi();
+app.UseDahuaApiAuth();
+app.MapDahuaApi();
 
-app.UseSwagger();
-app.UseSwaggerUI(c =>
-{
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "大华设备对接服务 API v1");
-    c.RoutePrefix = "swagger";
-});
-
-app.MapControllers();
-
-// 健康检查
-app.MapGet("/", () => Results.Ok(new { Service = "DahuaMachineDocking.WebApi", Status = "Running", Time = DateTime.Now }));
+// 记录进程启动时间（/health 的 uptime 以此为准，避免首次请求时才初始化）
+_ = RuntimeInfo.StartedAt;
 
 LogHelper.Info("大华设备对接服务已启动");
 
 app.Run();
-
-#endregion

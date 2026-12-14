@@ -55,7 +55,7 @@ namespace DahuaMachineDocking.WebApi.Dtos
 
     /// <summary>
     /// 下发人员基本信息（新增/修改），不含卡与人脸。
-    /// 卡请调用 /api/v1/card/issue，人脸请调用 /api/v1/face/issue。
+    /// 卡请调用 /api/access-control/cards/issue，人脸请调用 /api/access-control/faces/issue。
     /// </summary>
     public class IssuePersonRequest : DeviceScopedRequest
     {
@@ -233,11 +233,6 @@ namespace DahuaMachineDocking.WebApi.Dtos
         /// </summary>
         [Required(ErrorMessage = "结束时间 EndTime 必填")]
         public DateTime EndTime { get; set; }
-
-        /// <summary>
-        /// 是否把记录推送到事件回传地址（对应原 SyncAcsEvent 的 IsReportData）
-        /// </summary>
-        public bool Report { get; set; }
     }
 
     /// <summary>

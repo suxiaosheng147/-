@@ -1,82 +1,94 @@
 using DahuaMachineDocking.WebApi.Dtos;
+using DahuaMachineDocking.WebApi.Options;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DahuaMachineDocking.WebApi.Controllers
 {
     /// <summary>
-    /// 卡接口（消息任务模式 + 同步查看），统一返回 OutputModel&lt;T&gt;。
-    /// 入参必须携带设备标识 DeviceSn；下发接口立即返回 TaskId。
+    /// 卡接口（消息任务模式 + 同步查看）。入参必须携带设备标识 DeviceSn；下发接口立即返回 <c>taskId</c>。
     /// </summary>
     [Tags("卡下发")]
-    public class CardController : DeviceApiControllerBase
+    [Route("api/access-control/cards")]
+    public sealed class CardController : DeviceApiControllerBase
     {
-        public CardController(DeviceManager devices, Settings settings, DeviceTaskQueue tasks)
-            : base(devices, settings, tasks) { }
+        private readonly DeviceOpsOptions _deviceOpsOptions;
 
-        /// <summary>
-        /// 下发卡：把卡号绑定到指定人员，异步执行
-        /// </summary>
-        [HttpPost("issue")]
-        public async Task<OutputModel<EnqueueTaskResult>> Issue([FromBody] IssueCardRequest request, CancellationToken cancellationToken)
+        public CardController(
+            DeviceManager devices,
+            Settings settings,
+            DeviceTaskQueue tasks,
+            DeviceOpsOptions deviceOpsOptions)
+            : base(devices, settings, tasks)
         {
-            if (!TryResolveDevice(request.DeviceSn, out _, out var error))
-                return OutputModel.Fail<EnqueueTaskResult>(error!);
+            _deviceOpsOptions = deviceOpsOptions;
+        }
 
-            if (!TryResolvePrefix(request.PersonType, out _, out var prefixError))
-                return OutputModel.Fail<EnqueueTaskResult>(prefixError!);
+        /// <summary>下发卡：把卡号绑定到指定人员，异步执行。</summary>
+        [HttpPost("issue")]
+        public async Task<ApiResponse<EnqueueTaskResult>> Issue(
+            [FromBody] IssueCardRequest request,
+            CancellationToken cancellationToken)
+        {
+            ResolveDevice(request.DeviceSn);
+            ResolvePrefix(request.PersonType);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.CardIssue, request.DeviceSn, request, cancellationToken);
-            return AcceptedTask(task, "卡下发任务已受理");
+            return Accepted(task, "卡下发任务已受理");
         }
 
-        /// <summary>
-        /// 删除卡，异步执行
-        /// </summary>
-        [HttpPost("delete")]
-        public async Task<OutputModel<EnqueueTaskResult>> Delete([FromBody] DeleteCardRequest request, CancellationToken cancellationToken)
+        /// <summary>批量下发卡（异步任务）：入队后返回 taskId，逐条结果见任务详情。</summary>
+        [HttpPost("batch")]
+        public async Task<ApiResponse<EnqueueTaskResult>> IssueBatch(
+            [FromBody] CardBatchIssueRequest request,
+            CancellationToken cancellationToken)
         {
-            if (!TryResolveDevice(request.DeviceSn, out _, out var error))
-                return OutputModel.Fail<EnqueueTaskResult>(error!);
+            ResolveDevice(request.DeviceSn);
+            ResolvePrefix(request.PersonType);
+            EnsureBatchSize(request.Items.Count, _deviceOpsOptions.MaxBatchSize);
+
+            var task = await Tasks.EnqueueAsync(DeviceTaskType.CardBatch, request.DeviceSn, request, cancellationToken);
+            return Accepted(task, $"卡批量下发任务已受理（{request.Items.Count} 条）");
+        }
+
+        /// <summary>删除卡，异步执行。</summary>
+        [HttpPost("delete")]
+        public async Task<ApiResponse<EnqueueTaskResult>> Delete(
+            [FromBody] DeleteCardRequest request,
+            CancellationToken cancellationToken)
+        {
+            ResolveDevice(request.DeviceSn);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.CardDelete, request.DeviceSn, request, cancellationToken);
-            return AcceptedTask(task, "卡删除任务已受理");
+            return Accepted(task, "卡删除任务已受理");
         }
 
-        /// <summary>
-        /// 查看设备上的单张卡（同步返回，不入任务队列）
-        /// </summary>
+        /// <summary>查看设备上的单张卡（同步返回，不入任务队列）。</summary>
         [HttpPost("get")]
-        public OutputModel<CardInfoModel> Get([FromBody] QueryCardRequest request)
+        public ApiResponse<CardInfoModel> Get([FromBody] QueryCardRequest request)
         {
-            if (!TryResolveDevice(request.DeviceSn, out var machine, out var error))
-                return OutputModel.Fail<CardInfoModel>(error!);
+            var machine = ResolveDevice(request.DeviceSn);
 
             var card = QueryAccessInfo.QueryCard(machine.lLoginID, request.CardId, machine.MachineSN);
 
             return card.Exists
-                ? OutputModel.Ok(card, "查询成功")
-                : OutputModel.Fail(card.Error ?? "设备上不存在该卡", OutputModel.ErrTypeShow, card);
+                ? ApiResponse<CardInfoModel>.Ok(card, "查询成功")
+                : throw new DahuaApiException(card.Error ?? "设备上不存在该卡", StatusCodes.Status404NotFound);
         }
 
-        /// <summary>
-        /// 查看设备上已有的全部卡
-        /// </summary>
+        /// <summary>查看设备上已有的全部卡。</summary>
         [HttpPost("list")]
-        public OutputModel<CardListResult> List([FromBody] DeviceQueryRequest request)
+        public ApiResponse<CardListResult> List([FromBody] DeviceQueryRequest request)
         {
-            if (!TryResolveDevice(request.DeviceSn, out var machine, out var error))
-                return OutputModel.Fail<CardListResult>(error!);
+            var machine = ResolveDevice(request.DeviceSn);
 
             var cards = QueryAccessInfo.QueryCardList(machine.lLoginID, machine.MachineSN, request.Take);
 
-            var result = new CardListResult
+            return ApiResponse<CardListResult>.Ok(new CardListResult
             {
                 DeviceSn = machine.MachineSN,
                 Count = cards.Count,
                 Items = cards
-            };
-
-            return OutputModel.Ok(result, $"设备上有 {cards.Count} 张卡");
+            }, $"设备上有 {cards.Count} 张卡");
         }
     }
 }

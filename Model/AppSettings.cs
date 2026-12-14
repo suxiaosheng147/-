@@ -41,15 +41,6 @@ namespace ISUPSDK.NETCore.Model
         /// </summary>
         public int RecordNumber { get; set; }
 
-        /// <summary>
-        /// 线程休眠时间
-        /// </summary>
-        public int SleepTime { get; set; }
-
-      
-
-       
-
 
         /// <summary>
         /// 获取门禁信息
@@ -230,52 +221,13 @@ namespace ISUPSDK.NETCore.Model
 
 
         /// <summary>
-        /// 最大总线程休眠时间
-        /// </summary>
-        public int MaxTotalSleepTime { get; set; }
-
-        /// <summary>
-        /// 最小总线程休眠时间
-        /// </summary>
-        public int MinTotalSleepTime { get; set; }
-
-      
-        /// <summary>
-        /// api线程休眠时间
-        /// </summary>
-        public int ApiSleepTime { get; set; }
-
-
-        /// <summary>
-        /// 
+        /// 同步门禁事件记录地址
         /// </summary>
         public string SyncAcsEventUrl        { get; set; }
 
 
         /// <summary>
-        /// 
-        /// </summary>
-        public int PushAccessType { get; set; } = 0;
-
-        /// <summary>
-        /// 
-        /// </summary>
-        public string MonitorEventURL { get; set; }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        public string AcsPicture { get; set; }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        public string PushAcsPicture { get; set; }
-
-
-        /// <summary>
-        /// 
+        /// 图片外链根地址（ip+端口）
         /// </summary>
         public string PictureUrl { get; set; }
     }

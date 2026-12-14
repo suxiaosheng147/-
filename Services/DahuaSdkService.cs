@@ -1,4 +1,8 @@
 using DahuaMachineDocking.WebApi.Dtos;
+using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.WebApi.Models.EventStore;
+using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.WebApi.Services.EventPipeline;
 using DaHuaMachineDocking.Distribute;
 using DaHuaMachineDocking.Model;
 using ISUPSDK.NETCore.Model;
@@ -21,15 +25,18 @@ namespace DahuaMachineDocking.WebApi.Services
         private readonly Settings _settings;
         private readonly DeviceManager _devices;
         private readonly DeviceTaskQueue _tasks;
+        private readonly AcsEventPublisher _publisher;
+        private readonly DahuaLoggingOptions _logOptions;
         private readonly IConfiguration _configuration;
+        private readonly SnapEventIngestService _snapIngest;
 
         // SDK 回调委托必须持有字段引用，否则会被 GC 回收导致回调丢失
         private fDisConnectCallBack? _disConnectCallBack;
         private fServiceCallBack? _serviceCallBack;
         private fAnalyzerDataCallBack? _analyzerDataCallBack;
 
-        // 在 DahuaSdkService 增加一个线程安全队列
-        private readonly ConcurrentQueue<Device> _deviceOnlineQueue = new();
+        // 设备上线待处理表：按 SN 去重（设备反复上下线时不会堆积重复项）
+        private readonly ConcurrentDictionary<string, Device> _deviceOnlinePending = new(StringComparer.OrdinalIgnoreCase);
 
         // 后台消费任务
         private Task? _deviceConsumerTask;
@@ -38,19 +45,26 @@ namespace DahuaMachineDocking.WebApi.Services
 
         private IntPtr _reg = IntPtr.Zero;
         private int _started;
+        private int _sdkInitialized;
 
         public DahuaSdkService(
             ILogger<DahuaSdkService> logger,
             Settings settings,
             DeviceManager devices,
             DeviceTaskQueue tasks,
-            IConfiguration configuration)
+            AcsEventPublisher publisher,
+            DahuaLoggingOptions logOptions,
+            IConfiguration configuration,
+            SnapEventIngestService snapIngest)
         {
             _logger = logger;
             _settings = settings;
             _devices = devices;
             _tasks = tasks;
+            _publisher = publisher;
+            _logOptions = logOptions;
             _configuration = configuration;
+            _snapIngest = snapIngest;
         }
 
         /// <summary>
@@ -67,9 +81,16 @@ namespace DahuaMachineDocking.WebApi.Services
                 _serviceCallBack = new fServiceCallBack(OnServiceOnline);
                 _analyzerDataCallBack = new fAnalyzerDataCallBack(OnAnalyzerData);
 
+                // SDK 原生日志（设备协议层排障的唯一入口），必须在 Init 之前开启
+                StartSdkLog();
+
                 bool ok = NETClient.Init(_disConnectCallBack, IntPtr.Zero, null);
-                LogHelper.Info("大华SDK初始化：" + ok);
                 _logger.LogInformation("大华SDK初始化：{Ok}", ok);
+
+                if (ok)
+                {
+                    Interlocked.Exchange(ref _sdkInitialized, 1);
+                }
 
                 // 新增：启动后台消费线程，处理设备上线
                 _deviceConsumerTask = Task.Run(ConsumeDeviceOnlineQueue, _cts.Token);
@@ -79,7 +100,6 @@ namespace DahuaMachineDocking.WebApi.Services
             }
             catch (Exception ex)
             {
-                LogHelper.Error("DahuaSdkService.Start 异常：", ex);
                 _logger.LogError(ex, "启动大华 SDK 服务失败");
             }
         }
@@ -87,8 +107,17 @@ namespace DahuaMachineDocking.WebApi.Services
         {
             while (!_cts.Token.IsCancellationRequested)
             {
-                if (_deviceOnlineQueue.TryDequeue(out var dev))
+                var processed = false;
+
+                foreach (var key in _deviceOnlinePending.Keys)
                 {
+                    if (!_deviceOnlinePending.TryRemove(key, out var dev))
+                    {
+                        continue;
+                    }
+
+                    processed = true;
+
                     try
                     {
                         AddDevice(dev); // 放到普通托管线程执行，不再在SDK原生回调里执行
@@ -98,12 +127,63 @@ namespace DahuaMachineDocking.WebApi.Services
                         LogHelper.Error($"后台处理设备上线异常 SN:{dev.sn}", ex);
                     }
                 }
-                else
+
+                if (!processed)
                 {
                     await Task.Delay(100, _cts.Token);
                 }
             }
         }
+        /// <summary>
+        /// 开启大华 SDK 原生日志（<c>NETClient.LogOpen</c>）。
+        /// 目录/大小/文件数由 <c>Dahua:Logging</c> 控制；失败只告警，不影响 SDK 启动。
+        /// </summary>
+        private void StartSdkLog()
+        {
+            if (!_logOptions.EnableSdkLog)
+            {
+                LogHelper.Info("大华 SDK 日志：未启用（Dahua:Logging:EnableSdkLog=false）");
+                return;
+            }
+
+            try
+            {
+                var directory = Path.GetFullPath(
+                    string.IsNullOrWhiteSpace(_logOptions.SdkLogDirectory) ? "./logs/sdk/" : _logOptions.SdkLogDirectory,
+                    AppContext.BaseDirectory);
+
+                Directory.CreateDirectory(directory);
+
+                var info = new NET_LOG_SET_PRINT_INFO
+                {
+                    dwSize = (uint)Marshal.SizeOf<NET_LOG_SET_PRINT_INFO>(),
+                    bSetFilePath = 1,
+                    szLogFilePath = Path.Combine(directory, "sdk_log.log"),
+                    bSetFileSize = 1,
+                    nFileSize = _logOptions.SdkLogFileSize,
+                    bSetFileNum = 1,
+                    nFileNum = _logOptions.SdkLogFileCount,
+                    bSetPrintStrategy = 1,
+                    nPrintStrategy = 0, // 0 = 输出到文件
+                };
+
+                var ok = NETClient.LogOpen(info);
+
+                if (ok)
+                {
+                    LogHelper.Info($"大华 SDK 日志：已开启（{info.szLogFilePath}）");
+                }
+                else
+                {
+                    LogHelper.Warn($"大华 SDK 日志：开启失败（{Path.Combine(directory, "sdk_log.log")}）");
+                }
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error("开启大华 SDK 日志异常：", ex);
+            }
+        }
+
         /// <summary>
         /// 启动设备主动注册监听（Settings.InitPort）。
         ///
@@ -152,7 +232,6 @@ namespace DahuaMachineDocking.WebApi.Services
                 }
 
                 string error = NETClient.GetLastError();
-                LogHelper.Error($"大华服务监听失败，错误码：{error}");
                 _logger.LogError("设备主动注册监听失败（第 {Attempt}/{Max} 次）：{Error}", attempt, maxAttempts, error);
 
                 if (attempt < maxAttempts)
@@ -259,8 +338,8 @@ namespace DahuaMachineDocking.WebApi.Services
                     password = _settings.DevicePassword ?? ""
                 };
 
-                // ✅ 只入队，不执行AddDevice！快速退出SDK原生回调
-                _deviceOnlineQueue.Enqueue(device);
+                // ✅ 只入表，不执行AddDevice！快速退出SDK原生回调；同一 SN 重复上线会被覆盖
+                _deviceOnlinePending[device.sn] = device;
                 return 1;
             }
             catch (Exception ex)
@@ -313,6 +392,35 @@ namespace DahuaMachineDocking.WebApi.Services
 
         #endregion
 
+        #region 运行状态（供 /api/devices 与 /health 使用）
+
+        /// <summary>SDK 是否初始化成功。</summary>
+        public bool IsSdkInitialized => Volatile.Read(ref _sdkInitialized) == 1;
+
+        /// <summary>设备注册监听句柄（IntPtr.Zero = 未监听）。</summary>
+        public IntPtr ListenHandle => _reg;
+
+        /// <summary>监听地址（配置 ServerAddress）。</summary>
+        public string ListenAddress => _settings.ServerAddress ?? string.Empty;
+
+        /// <summary>监听端口（配置 InitPort）。</summary>
+        public int ListenPort => _settings.InitPort;
+
+        /// <summary>手动重启设备注册监听（排障用：端口被旧进程占用后无需重启服务）。</summary>
+        public bool RestartListen()
+        {
+            if (_reg != IntPtr.Zero)
+            {
+                NETClient.StopListen(_reg);
+                _reg = IntPtr.Zero;
+            }
+
+            StartListenServer();
+            return _reg != IntPtr.Zero;
+        }
+
+        #endregion
+
         #region 设备登录与设备池
 
         /// <summary>
@@ -353,7 +461,6 @@ namespace DahuaMachineDocking.WebApi.Services
 
                 // 开启实时事件（刷脸/门禁）监听
                 bool listenOk = Listen(loginID);
-                LogHelper.Info($"设备{device.sn}添加成功，事件监听：{(listenOk ? "成功" : "失败")}");
                 _logger.LogInformation("设备 {DeviceSn} 已上线，事件监听：{ListenOk}", device.sn, listenOk);
                 return true;
             }
@@ -424,7 +531,18 @@ namespace DahuaMachineDocking.WebApi.Services
         }
 
         /// <summary>
-        /// 门禁/刷脸实时事件回调（核心）
+        /// 门禁/刷脸实时事件回调（核心）。
+        ///
+        /// <para>
+        /// <b>刷卡失败（<c>bStatus=false</c>）也入库</b>：设备侧的成功/失败结果写进报文
+        /// <c>data.ExtEventResult</c>，事件类型码仍按有无图片推断（人脸 196893 / 刷卡 198914），
+        /// 下游可据此区分成功与失败的刷卡。
+        /// </para>
+        /// <para>
+        /// 回调只做"取原始事件 → 交给统一入口（Ingest）"：不在这里组装报文、
+        /// 交给 <see cref="SnapEventIngestService"/>（Ingest 统一入口）"，不在这里组装报文、
+        /// 不落最终目录、异常只记警告。
+        /// </para>
         /// </summary>
         private int OnAnalyzerData(
             IntPtr lAnalyzerHandle,
@@ -442,7 +560,6 @@ namespace DahuaMachineDocking.WebApi.Services
                     return 0;
 
                 var info = Marshal.PtrToStructure<NET_DEV_EVENT_ACCESS_CTL_INFO>(pEventInfo);
-                if (!info.bStatus) return 0;
 
                 // 抓拍图
                 byte[]? pic = null;
@@ -452,134 +569,27 @@ namespace DahuaMachineDocking.WebApi.Services
                     Marshal.Copy(pBuffer, pic, 0, (int)dwBufSize);
                 }
 
-                // 解析 SN：UserID 形如 "10{webId}-{machineSN}"
-                string[] snArr = info.szUserID.Split('-', StringSplitOptions.RemoveEmptyEntries);
-                if (snArr.Length < 2) return 0;
+                // 事件归属只按登录句柄反查（dwUser 就是 RealLoadPicture 时传入的 loginID）：
+                // 不再解析 szUserID 里的 "-设备SN" 后缀（人员 ID 规则变化时那段不可靠）。
+                if (!_devices.TryGetByLoginId(dwUser, out var eventMachine))
+                {
+                    LogHelper.Warn(
+                        $"门禁事件无法归属设备，已跳过：loginID={dwUser}，UserID={info.szUserID ?? "(空)"}，bStatus={info.bStatus}");
+                    return 0;
+                }
 
-                info.szUserID = snArr[0];
-
-                // 事件归属优先按登录句柄反查（dwUser 就是 RealLoadPicture 时传入的 loginID），
-                // 比解析 UserID 后缀可靠；反查不到时回退到 UserID 后缀。
-                string machineSn = _devices.TryGetByLoginId(dwUser, out var eventMachine)
-                    ? eventMachine.MachineSN
-                    : snArr[1];
-
-                UploadSnapData(machineSn, info, pic);
+                // 统一入口（对应参考实现 OnAlarmReceived → Ingest）：
+                // 计数 + 暂存（info 快照与图片同一行）+ 异常兜底（只记警告，不向 SDK 抛）
+                _snapIngest.Ingest(eventMachine.MachineSN, info, pic);
                 return 1;
             }
             catch (Exception ex)
             {
-                LogHelper.Error("门禁事件回调异常：", ex);
+                // 与参考实现一致：回调里只记警告，异常不向 SDK 冒泡
+                LogHelper.Warn($"门禁事件回调异常：{ex.Message}");
                 return 0;
             }
         }
-
-        /// <summary>
-        /// 上传抓拍数据并保存图片
-        /// </summary>
-        private void UploadSnapData(string machineSn, NET_DEV_EVENT_ACCESS_CTL_INFO info, byte[]? pic)
-        {
-            try
-            {
-                DateTime shuaTime = ResolveEventTime(info);
-
-                // 卡号（设备上报为 16 进制）
-                string cardNo = "";
-                if (!string.IsNullOrWhiteSpace(info.szCardNo))
-                {
-                    try { cardNo = long.Parse(info.szCardNo, NumberStyles.HexNumber).ToString(); }
-                    catch { cardNo = info.szCardNo; }
-                }
-
-                // 用户类型解析
-                int userType = 0, userId = 0;
-                if (!string.IsNullOrEmpty(info.szUserID))
-                {
-                    var uid = info.szUserID;
-                    if (uid.StartsWith("10")) { userType = 1; int.TryParse(uid[2..], out userId); }
-                    else if (uid.StartsWith("20")) { userType = 2; int.TryParse(uid[2..], out userId); }
-                    else if (uid.StartsWith("30")) { userType = 3; int.TryParse(uid[2..], out userId); }
-                }
-
-                string eventId = $"{machineSn}_{userType}_{userId}_{shuaTime:yyyyMMddHHmmss}";
-                string picPath = "";
-                string picUrl = "";
-
-                // 保存抓拍图
-                if (pic != null && pic.Length > 0 && !string.IsNullOrWhiteSpace(_settings.PicturePath))
-                {
-                    string dateDir = shuaTime.ToString("yyyyMMdd");
-                    string baseDir = Path.Combine(_settings.PicturePath, machineSn, dateDir);
-                    Directory.CreateDirectory(baseDir);
-
-                    picPath = Path.Combine(baseDir, $"{eventId}.jpg");
-                    string relativePath = Common.RemoveDriveLetter(picPath);
-                    picUrl = _settings.PictureUrl + relativePath.Replace('\\', '/');
-
-                    Common.SaveImageFromBytes(pic, picPath);
-                }
-
-                var events = new Events
-                {
-                    eventId = eventId,
-                    data = new ExtData
-                    {
-                        ExtEventCardNo = info.szCardNo,
-                        ExtEventPersonNo = userId.ToString(),
-                        ExtEventPicture = picPath,
-                        ExtEventPictureURL = picUrl,
-                        Time = shuaTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                        UserType = userType
-                    },
-                    srcParentIndex = machineSn,
-                    srcName = machineSn,
-                    srcType = "大华人脸机",
-                    eventType = string.IsNullOrEmpty(picPath) ? "198914" : "196893",
-                    happenTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                };
-
-                // 推送到平台（不阻塞 SDK 回调线程）
-                _ = PushAccessEvnet.Send(events, _settings, 0)
-                    .ContinueWith(t =>
-                    {
-                        if (t.IsFaulted)
-                            LogHelper.Error($"事件推送失败：{eventId}", t.Exception!);
-                    }, TaskScheduler.Default);
-            }
-            catch (Exception ex)
-            {
-                LogHelper.Error("上传抓拍数据异常：", ex);
-            }
-        }
-
-        /// <summary>
-        /// 事件时间解析：设备上报 UTC，本地为 UTC+8。
-        /// 使用 DateTime.AddHours 修正，避免原实现直接 dwHour+8 在跨天时越界。
-        /// </summary>
-        private static DateTime ResolveEventTime(NET_DEV_EVENT_ACCESS_CTL_INFO info)
-        {
-            try
-            {
-                return ToLocalTime(info.UTC);
-            }
-            catch
-            {
-                try
-                {
-                    return ToLocalTime(info.RealUTC);
-                }
-                catch
-                {
-                    return DateTime.Now;
-                }
-            }
-        }
-
-        private static DateTime ToLocalTime(NET_TIME_EX t)
-            => new DateTime((int)t.dwYear, (int)t.dwMonth, (int)t.dwDay,
-                   (int)t.dwHour, (int)t.dwMinute, (int)t.dwSecond,
-                   (int)t.dwMillisecond, DateTimeKind.Utc)
-               .AddHours(8);
 
         #endregion
 

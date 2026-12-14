@@ -1,73 +1,69 @@
-﻿using log4net;
-using log4net.Config;
-using System.Reflection;
+﻿using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 
-public class LogHelper
+/// <summary>
+/// 兼容入口：历史代码（<c>Distribute</c> / <c>Customize</c> / SDK 回调 / 静态类）通过它记录日志。
+///
+/// <para>
+/// 输出统一走 <see cref="ILogger"/>，由 <c>Microsoft.Extensions.Logging.Log4Net</c> 落到
+/// <c>log4net.config</c> 定义的 appender —— <b>全进程只有一套日志出口</b>，不再有
+/// "ILogger 进控制台、LogHelper 进文件"的两套体系。
+/// </para>
+/// <para>
+/// Program 配置日志之前（模块注册阶段）的调用会先入队，<see cref="Configure"/> 后补发，
+/// 保证启动早期日志不丢。
+/// </para>
+/// </summary>
+public static class LogHelper
 {
-    public static readonly ILog log;
+    private static readonly ConcurrentQueue<Action<ILogger>> Pending = new();
 
-    static LogHelper()
+    private static ILogger? _logger;
+
+    /// <summary>由 Program 在构建宿主后调用一次。</summary>
+    public static void Configure(ILoggerFactory factory)
     {
-        try
+        _logger = factory.CreateLogger("Legacy");
+
+        while (Pending.TryDequeue(out var write))
         {
-            // 1. 获取入口程序集
-            var entryAssembly = Assembly.GetEntryAssembly();
-            if (entryAssembly == null)
+            try
             {
-                log = LogManager.GetLogger(typeof(LogHelper));
-                return;
+                write(_logger);
             }
-
-            // 2. 使用 LogManager.GetRepository 获取仓库（注意：3.x 版本推荐直接使用此重载）
-            var log4netRepository = LogManager.GetRepository(entryAssembly);
-
-            // 3. 使用绝对路径配置
-            string log4netConfigPath = Path.Combine(AppContext.BaseDirectory, "log4net.config");
-            var configFile = new FileInfo(log4netConfigPath);
-
-            if (configFile.Exists)
+            catch
             {
-                XmlConfigurator.Configure(log4netRepository, configFile);
+                // 补发失败不影响启动
             }
-            else
-            {
-                // 兜底：如果配置文件不存在，使用基础配置（仅输出到控制台）
-                BasicConfigurator.Configure(log4netRepository);
-                Console.Error.WriteLine($"[LogHelper] 警告：未找到 log4net.config 文件，已使用基础配置。路径：{log4netConfigPath}");
-            }
-
-            // 4. 获取 Logger 实例
-            log = LogManager.GetLogger(entryAssembly, typeof(LogHelper).FullName);
-        }
-        catch (Exception initEx)
-        {
-            // 初始化失败时，输出错误信息，避免异常逃逸
-            Console.Error.WriteLine($"[LogHelper] log4net 初始化失败：{initEx}");
-            log = null; // 方法内部已做空值检查
         }
     }
 
     public static void Info(string message)
-    {
-        if (log != null && log.IsInfoEnabled)
-        {
-            log.Info(message);
-        }
-    }
+        => Emit(logger => logger.LogInformation("{Message}", message));
+
+    public static void Warn(string message)
+        => Emit(logger => logger.LogWarning("{Message}", message));
 
     public static void Error(string message)
-    {
-        if (log != null && log.IsErrorEnabled)
-        {
-            log.Error(message);
-        }
-    }
+        => Emit(logger => logger.LogError("{Message}", message));
 
     public static void Error(string message, Exception ex)
+        => Emit(logger => logger.LogError(ex, "{Message}", message));
+
+    private static void Emit(Action<ILogger> write)
     {
-        if (log != null && log.IsErrorEnabled)
+        var logger = _logger;
+
+        if (logger != null)
         {
-            log.Error(message, ex);
+            write(logger);
+            return;
+        }
+
+        // 启动早期：先缓存，避免日志丢失（限制长度防止异常放大）
+        if (Pending.Count < 2000)
+        {
+            Pending.Enqueue(write);
         }
     }
 }

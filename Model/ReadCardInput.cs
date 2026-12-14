@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Newtonsoft.Json;
 
 namespace DaHuaMachineDocking.Model
 {
@@ -142,5 +143,34 @@ namespace DaHuaMachineDocking.Model
         /// 图片的绝对地址
         /// </summary>
         public string ExtEventPicture { get; set; }
+
+        /// <summary>
+        /// 刷卡/认证结果（对应设备 SDK 的 <c>bStatus</c>）：<c>true</c> 成功、<c>false</c> 失败。
+        /// <para>
+        /// 实时回调一定有值；历史对账通道（设备记录）拿不到该状态，值为 null 时报文里不输出该字段，
+        /// 保持既有对账报文结构不变。
+        /// </para>
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool? ExtEventResult { get; set; }
+
+        /// <summary>开门操作码（失败原因，配合 <see cref="ExtEventResult"/> 使用；0 = 没有错误时不输出）</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? ExtEventErrorCode { get; set; }
+
+        /// <summary>开门操作码的中文说明</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? ExtEventErrorMessage { get; set; }
+
+        /// <summary>
+        /// 开门方式（设备 SDK <c>emOpenMethod</c> / <c>EM_ACCESS_DOOROPEN_METHOD</c>）
+        /// <para>大华以此表示本次认证方式（刷卡 / 人脸 / 密码 / 指纹 / 二维码 / 远程…），0 或未知时不输出</para>
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? ExtEventOpenMethod { get; set; }
+
+        /// <summary>开门方式中文说明</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? ExtEventOpenMethodName { get; set; }
     }
 }

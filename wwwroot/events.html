@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>大华门禁事件查询</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --accent:#38bdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .spacer { flex:1; }
+  input, select, button, textarea { font:inherit; color:var(--text); background:#0b1220; border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  button { background:#1d4ed8; border-color:#1d4ed8; cursor:pointer; }
+  button:hover { background:#2563eb; }
+  button.ghost { background:transparent; border-color:var(--line); }
+  main { padding:16px 20px 40px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .card h2 { margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:600; letter-spacing:.5px; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:13px; }
+  .kv span:nth-child(odd) { color:var(--muted); }
+  .badge { display:inline-block; padding:0 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); }
+  .badge.ok { color:var(--ok); border-color:var(--ok); }
+  .badge.bad { color:var(--bad); border-color:var(--bad); }
+  .badge.warn { color:var(--warn); border-color:var(--warn); }
+  form.filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  form.filters label { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { padding:7px 9px; text-align:left; border-bottom:1px solid var(--line); font-size:13px; white-space:nowrap; }
+  th { background:#16213a; color:var(--muted); font-weight:600; position:sticky; top:0; }
+  tbody tr:hover { background:#182338; cursor:pointer; }
+  tbody tr:last-child td { border-bottom:none; }
+  .thumb { height:34px; border-radius:4px; border:1px solid var(--line); vertical-align:middle; }
+  .mono { font-family:Consolas,monospace; font-size:12px; }
+  .muted { color:var(--muted); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; max-width:min(900px,92vw); width:100%; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  pre { background:#0b1220; border:1px solid var(--line); border-radius:8px; padding:10px; overflow:auto; max-height:50vh; font-size:12px; }
+  #msg { margin-left:8px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>大华门禁事件</h1>
+  <span class="spacer"></span>
+  <label class="muted">AccessToken</label>
+  <input id="token" placeholder="鉴权开启后填写" style="width:220px" />
+  <button class="ghost" onclick="saveToken()">保存</button>
+  <button class="ghost" onclick="loadStatus()">刷新状态</button>
+  <span id="msg"></span>
+</header>
+
+<main>
+  <div class="cards">
+    <div class="card">
+      <h2>事件库</h2>
+      <div class="kv" id="storeKv"><span>加载中…</span><span></span></div>
+    </div>
+    <div class="card">
+      <h2>事件队列</h2>
+      <div class="kv" id="queueKv"><span>加载中…</span><span></span></div>
+    </div>
+    <div class="card">
+      <h2>操作</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button onclick="reconcile()">按区间补漏</button>
+        <span class="muted">不填时间 = 增量补漏</span>
+      </div>
+      <div class="row">
+        <input id="recFrom" type="datetime-local" />
+        <input id="recTo" type="datetime-local" />
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" onclick="openManual()">手工补录</button>
+      </div>
+    </div>
+  </div>
+
+  <form class="filters" onsubmit="event.preventDefault(); query(0);">
+    <label>设备</label><input id="fDevice" placeholder="设备 SN（模糊）" style="width:150px" />
+    <label>来源</label>
+    <select id="fSource"><option value="">全部</option><option>Sdk</option><option>Reconcile</option><option>Manual</option></select>
+    <label>次类型</label><input id="fMinor" placeholder="75 / 1" style="width:70px" />
+    <label>认证方式</label>
+    <select id="fVerify"><option value="">全部</option><option>face</option><option>card</option></select>
+    <label>人员编号</label><input id="fEmployee" placeholder="人员编号" style="width:100px" />
+    <label>卡号</label><input id="fCard" placeholder="16进制或十进制" style="width:120px" />
+    <label>开始</label><input id="fFrom" type="datetime-local" />
+    <label>结束</label><input id="fTo" type="datetime-local" />
+    <label>关键字</label><input id="fKeyword" placeholder="报文关键字" style="width:120px" />
+    <label>条数</label><input id="fLimit" type="number" value="100" min="1" max="1000" style="width:80px" />
+    <button type="submit">查询</button>
+    <button type="button" class="ghost" onclick="resetFilters()">重置</button>
+  </form>
+
+  <div class="row" style="margin-bottom:8px">
+    <span class="muted" id="summary">—</span>
+    <span class="spacer" style="flex:1"></span>
+    <button class="ghost" onclick="query(-1)">上一页</button>
+    <button class="ghost" onclick="query(1)">下一页</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>事件时间</th><th>设备</th><th>人员类型</th><th>人员编号</th><th>卡号</th>
+        <th>门</th><th>次类型</th><th>认证</th><th>来源</th><th>图</th><th>ID</th>
+      </tr>
+    </thead>
+    <tbody id="rows"><tr><td colspan="11" class="muted">尚无数据</td></tr></tbody>
+  </table>
+</main>
+
+<dialog id="detailDlg">
+  <div class="row" style="margin-bottom:8px">
+    <strong>事件详情</strong><span class="spacer" style="flex:1"></span>
+    <button class="ghost" onclick="detailDlg.close()">关闭</button>
+  </div>
+  <div id="detailMeta" class="kv" style="margin-bottom:8px"></div>
+  <div id="detailPics" class="row" style="margin-bottom:8px"></div>
+  <pre id="detailJson"></pre>
+</dialog>
+
+<dialog id="manualDlg">
+  <div class="row" style="margin-bottom:8px">
+    <strong>手工补录（支持单个对象或对象数组）</strong><span class="spacer" style="flex:1"></span>
+    <button class="ghost" onclick="manualDlg.close()">关闭</button>
+  </div>
+  <textarea id="manualBody" rows="14" style="width:100%;font-family:Consolas,monospace;font-size:12px"></textarea>
+  <div class="row" style="margin-top:8px">
+    <label class="muted"><input id="manualDirect" type="checkbox" /> 绕过队列直接入库</label>
+    <span class="spacer" style="flex:1"></span>
+    <button onclick="submitManual()">提交</button>
+  </div>
+</dialog>
+
+<script>
+const API = '';
+let offset = 0, lastTotal = 0;
+
+function token() { return localStorage.getItem('dahua_token') || ''; }
+function saveToken() { localStorage.setItem('dahua_token', document.getElementById('token').value.trim()); toast('已保存'); }
+document.getElementById('token').value = token();
+
+function headers(extra) {
+  const h = Object.assign({ 'Content-Type': 'application/json' }, extra || {});
+  const t = token();
+  if (t) h['Authorization'] = 'Bearer ' + t;
+  return h;
+}
+
+function toast(text) {
+  const el = document.getElementById('msg');
+  el.textContent = text;
+  setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 4000);
+}
+
+async function api(path, options) {
+  const resp = await fetch(API + path, Object.assign({ headers: headers() }, options || {}));
+  const text = await resp.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = null; }
+  if (!resp.ok) throw new Error((body && body.message) || ('HTTP ' + resp.status));
+  if (body && body.success === false) throw new Error(body.message || '请求失败');
+  return body ? body.data : null;
+}
+
+function kv(target, pairs) {
+  const el = document.getElementById(target);
+  el.innerHTML = pairs.map(([k, v]) => `<span>${k}</span><span>${v ?? '—'}</span>`).join('');
+}
+
+async function loadStatus() {
+  try {
+    const data = await api('/api/events/status');
+    const s = data.store || {}, q = data.queue || {};
+    const ready = q.ready ? '<span class="badge ok">ready</span>' : '<span class="badge bad">不可用</span>';
+    kv('storeKv', [
+      ['状态', s.schemaReady ? '<span class="badge ok">就绪</span>' : '<span class="badge bad">未就绪</span>'],
+      ['数据库', `${s.provider || '—'} / ${s.tableName || '—'}`],
+      ['总行数', s.totalRows ?? '—'],
+      ['本次新增', s.inserted], ['重复跳过', s.duplicates], ['写入失败', s.failed],
+      ['最近写入', fmt(s.lastStoredAt)],
+      ['错误', s.lastError || '—'],
+    ]);
+    kv('queueKv', [
+      ['后端', `${q.provider || '—'} ${ready}`],
+      ['队列名', q.queueName || '—'],
+      ['投递 / 失败', `${q.published ?? 0} / ${q.publishFailed ?? 0}`],
+      ['消费 / 失败', `${q.consumed ?? 0} / ${q.consumeFailed ?? 0}`],
+      ['转发 / 失败', `${q.forwarded ?? 0} / ${q.forwardFailed ?? 0}`],
+      ['重复不转发', q.forwardDuplicates ?? 0],
+      ['死信 / Spool', `${q.deadLettered ?? 0} / ${q.spooled ?? 0}`],
+      ['最近错误', q.lastError || '—'],
+    ]);
+  } catch (e) { toast('状态加载失败：' + e.message); }
+}
+
+function fmt(v) { return v ? String(v).replace('T', ' ').replace(/\..+$/, '') : '—'; }
+
+function filters() {
+  const p = new URLSearchParams();
+  const map = { fDevice: 'deviceId', fSource: 'source', fMinor: 'minor', fVerify: 'verifyMode', fEmployee: 'employeeNo', fCard: 'cardNo', fFrom: 'from', fTo: 'to', fKeyword: 'keyword' };
+  for (const [id, key] of Object.entries(map)) {
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(key, v);
+  }
+  p.set('limit', document.getElementById('fLimit').value || '100');
+  p.set('offset', String(Math.max(offset, 0)));
+  p.set('includePayload', 'false');
+  return p;
+}
+
+function resetFilters() {
+  for (const id of ['fDevice','fSource','fMinor','fVerify','fEmployee','fCard','fFrom','fTo','fKeyword']) document.getElementById(id).value = '';
+  offset = 0; query(0);
+}
+
+async function query(direction) {
+  if (direction < 0) offset = Math.max(0, offset - Number(document.getElementById('fLimit').value || 100));
+  if (direction > 0) offset = offset + Number(document.getElementById('fLimit').value || 100);
+  if (direction === 0) offset = 0;
+
+  try {
+    const data = await api('/api/events?' + filters().toString());
+    lastTotal = data.total;
+    const items = data.items || [];
+    document.getElementById('summary').textContent = `共 ${data.total} 条，本页 ${data.count} 条，偏移 ${offset}`;
+    const rows = document.getElementById('rows');
+    if (items.length === 0) { rows.innerHTML = '<tr><td colspan="11" class="muted">无数据</td></tr>'; return; }
+    rows.innerHTML = items.map(e => {
+      const thumb = (e.pictureUrls && e.pictureUrls.length) ? `<img class="thumb" src="${esc(e.pictureUrls[0])}" onerror="this.style.display='none'" />` : '';
+      return `<tr onclick="showDetail(${e.id})">
+        <td class="mono">${fmt(e.eventTime)}</td>
+        <td>${esc(e.deviceId)}</td>
+        <td>${e.userType ?? '—'}</td>
+        <td class="mono">${esc(e.employeeNo || '—')}</td>
+        <td class="mono">${esc(e.cardNo || '—')}</td>
+        <td>${e.doorNo ?? '—'}</td>
+        <td title="${esc(e.minorName || '')}">${esc(e.minorName || (e.minor ?? '—'))}</td>
+        <td>${esc(e.verifyMode || '—')}</td>
+        <td>${esc(e.source)}</td>
+        <td>${thumb}</td>
+        <td class="muted">${e.id}</td>
+      </tr>`;
+    }).join('');
+  } catch (e) { toast('查询失败：' + e.message); }
+}
+
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+async function showDetail(id) {
+  try {
+    const e = await api('/api/events/' + id + '?includePayload=true');
+    document.getElementById('detailMeta').innerHTML = [
+      ['事件时间', fmt(e.eventTime)], ['设备', esc(e.deviceId)], ['来源', esc(e.source)],
+      ['事件编号', esc(e.eventSerialNo || '—')], ['人员', `${e.userType ?? '—'} / ${esc(e.employeeNo || '—')}`],
+      ['卡号', `${esc(e.cardNo || '—')} (${esc(e.cardNoDecimal || '—')})`], ['门号', e.doorNo ?? '—'],
+      ['次类型', `${e.minor ?? '—'} ${esc(e.minorName || '')}`],
+      ['事件类型', `${esc(e.eventType || '—')} ${esc(e.eventTypeName || '')}`],
+      ['认证', esc(e.verifyMode || '—')], ['投递次数', e.deliveryAttempts],
+    ].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
+
+    document.getElementById('detailPics').innerHTML = (e.pictureUrls || [])
+      .map(u => `<a href="${esc(u)}" target="_blank"><img class="thumb" style="height:70px" src="${esc(u)}" onerror="this.style.display='none'" /></a>`).join('');
+
+    document.getElementById('detailJson').textContent = JSON.stringify(e, null, 2);
+    document.getElementById('detailDlg').showModal();
+  } catch (err) { toast('详情加载失败：' + err.message); }
+}
+
+async function reconcile() {
+  const from = document.getElementById('recFrom').value;
+  const to = document.getElementById('recTo').value;
+  const p = new URLSearchParams();
+  if (from) p.set('from', from);
+  if (to) p.set('to', to);
+  try {
+    toast('补漏中…');
+    const r = await api('/api/events/reconcile?' + p.toString(), { method: 'POST' });
+    toast(`补漏完成：设备 ${r.devices} 台，事件 ${r.events} 条，投递 ${r.published} 条，耗时 ${r.elapsedMs}ms`);
+    loadStatus(); query(0);
+  } catch (e) { toast('补漏失败：' + e.message); }
+}
+
+function openManual() {
+  document.getElementById('manualBody').value = JSON.stringify({
+    deviceId: 'SN-DEMO-001', eventTime: new Date().toISOString(), userType: 1,
+    employeeNo: '10001', cardNo: '00FF11', doorNo: 1, verifyMode: 'face', minor: 75, eventType: '196893'
+  }, null, 2);
+  document.getElementById('manualDlg').showModal();
+}
+
+async function submitManual() {
+  const direct = document.getElementById('manualDirect').checked;
+  try {
+    const body = JSON.parse(document.getElementById('manualBody').value);
+    const r = await api('/api/events/manual' + (direct ? '?directToStore=true' : ''), { method: 'POST', body: JSON.stringify(body) });
+    toast(r.queued ? `已入队 ${r.received} 条（异步入库）` : `入库 ${r.inserted} 条，重复跳过 ${r.skipped} 条`);
+    document.getElementById('manualDlg').close();
+    setTimeout(() => { loadStatus(); query(0); }, 1200);
+  } catch (e) { toast('补录失败：' + e.message); }
+}
+
+loadStatus(); query(0);
+setInterval(loadStatus, 10000);
+</script>
+</body>
+</html>

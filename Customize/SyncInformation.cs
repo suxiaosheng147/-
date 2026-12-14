@@ -1,5 +1,6 @@
-﻿using DaHuaMachineDocking.Distribute;
+using DaHuaMachineDocking.Distribute;
 using DaHuaMachineDocking.Model;
+using DahuaMachineDocking.WebApi.Services.PlatformSync;
 using ISUPSDK.NETCore.Model;
 using NetSDKCS;
 
@@ -308,6 +309,8 @@ namespace DaHuaMachineDocking.Customize
 
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 string authorizationToken = Common.SetToken(settings.WebCheckCode1);
                 var url = Common.GetUrl(settings.UpdateInfoUrl, machine.MachineSN);
                 string urlDB = await HttpHelper.GetWithRetryAsync(url, authorizationToken); // 异步调用 PostUrl
@@ -326,18 +329,23 @@ namespace DaHuaMachineDocking.Customize
                         
                         if (UpdateSetting.Data.childCount > 0)
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
 
                             await SortOperationAsync("10", settings.StudentUpdateDataUrl, 3, machine, settings); // 异步调用 SortOperation
                         }
 
                         if (UpdateSetting.Data.parentCount > 0)
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
+
                             await SortOperationAsync("20", settings.ParentUpdateDataUrl, 4, machine, settings); // 异步调用 SortOperation
 
                         }
 
                         if (UpdateSetting.Data.staffCount > 0)
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
+
                             await SortOperationAsync("30", settings.StaffUpdateDataUrl, 8, machine, settings); // 异步调用 SortOperation
                         }
 
@@ -413,7 +421,7 @@ namespace DaHuaMachineDocking.Customize
                     
                     lb = SetDoor.SetTime(machine.lLoginID, doorData);
                     
-                    Console.WriteLine("设置门" + i + "时间；是否成功"+ lb);
+                    LogHelper.Error("设置门" + i + "时间；是否成功"+ lb);
                 }
 
                 #region 全天候不通行模板
@@ -422,7 +430,7 @@ namespace DaHuaMachineDocking.Customize
                 lb= SetDoor.SetTime(machine.lLoginID, doorData1);
 
 
-                Console.WriteLine("设置门全天候不通行模板时间；是否成功" + lb);
+                LogHelper.Error("设置门全天候不通行模板时间；是否成功" + lb);
                 #endregion
 
                 #region 全天候通行模板 
@@ -430,7 +438,7 @@ namespace DaHuaMachineDocking.Customize
                 var doorData2 = new DoorData { groupID = 98, fromTime1 = "00:00:00", toTime1 = "23:59:59" , name = "全天候通行模板" };
                 lb= SetDoor.SetTime(machine.lLoginID, doorData2);
 
-                Console.WriteLine("设置门全天候通行模板时间；是否成功" + lb);
+                LogHelper.Error("设置门全天候通行模板时间；是否成功" + lb);
                 #endregion
 
 
@@ -472,6 +480,13 @@ namespace DaHuaMachineDocking.Customize
                 var UpdateData = JsonHepler.FromJson<UpdateData<List<PersonData>>>(urlDB);
                 if (UpdateData != null && UpdateData.Status)
                 {
+                    // 队列模式：人员增 / 改 / 删先入队，设备下发与平台回执都交给后台任务
+                    if (PlatformSyncQueueProvider.Enabled && PlatformSyncQueueProvider.Current is { } queue)
+                    {
+                        await EnqueuePersonBatchAsync(queue, machine, Prefix, ReturnDataType, UpdateData.Data, settings);
+                        return;
+                    }
+
                     var delRet = false;
                     var addRet = false;
 
@@ -568,9 +583,9 @@ namespace DaHuaMachineDocking.Customize
 
         #region 门禁
         /// <summary>
-        /// 处理删除类型的门禁数据
+        /// 处理删除类型的门禁数据（供队列模式执行器复用）。
         /// </summary>
-        private static void HandleDeleteDoorData(im_machine machine, DoorData doorItem, List<int> successDataIds, List<ErrInfo> failureDataList)
+        public static void HandleDeleteDoorData(im_machine machine, DoorData doorItem, List<int> successDataIds, List<ErrInfo> failureDataList)
         {
             const string DefaultTimeFrom = "00:00:00";
             const string DefaultTimeTo = "00:01:00";
@@ -619,9 +634,9 @@ namespace DaHuaMachineDocking.Customize
                 if (!string.IsNullOrWhiteSpace(response))
                 {
                     var reportResult = JsonHepler.FromJson<UpdateData<bool>>(response);
-                    Console.WriteLine($"上报结果 - 错误类型：{reportResult.ErrType}");
-                    Console.WriteLine($"上报结果 - 消息：{reportResult.Message}");
-                    Console.WriteLine($"上报结果 - 状态：{reportResult.Status}");
+                    LogHelper.Error($"上报结果 - 错误类型：{reportResult.ErrType}");
+                    LogHelper.Error($"上报结果 - 消息：{reportResult.Message}");
+                    LogHelper.Error($"上报结果 - 状态：{reportResult.Status}");
                 }
 
             }
@@ -632,9 +647,9 @@ namespace DaHuaMachineDocking.Customize
         }
 
         /// <summary>
-        /// 处理门禁新增/更新逻辑
+        /// 处理新增/更新门禁（供队列模式执行器复用：设备报文与直发模式完全一致）。
         /// </summary>
-        private static void HandleAddOrUpdateDoor(im_machine machine,
+        public static void HandleAddOrUpdateDoor(im_machine machine,
             DoorData doorItem,
             DateTime currentTime, List<int> successDataIds, List<ErrInfo> failureDataList)
         {
@@ -704,6 +719,13 @@ namespace DaHuaMachineDocking.Customize
                 if (updateSetting == null || !updateSetting.Status || updateSetting.Data == null || updateSetting.Data.Count == 0)
                 {
 
+                    return;
+                }
+
+                // 队列模式：门禁操作先入队，入队失败项立即回传失败
+                if (PlatformSyncQueueProvider.Enabled && PlatformSyncQueueProvider.Current is { } queue)
+                {
+                    await EnqueueDoorBatchAsync(queue, machine, updateSetting.Data, settings);
                     return;
                 }
 
@@ -780,6 +802,14 @@ namespace DaHuaMachineDocking.Customize
                     {
                         return;
                     }
+
+                    // 队列模式：请假先入队，设备下发成功后再由回执任务回传
+                    if (PlatformSyncQueueProvider.Enabled && PlatformSyncQueueProvider.Current is { } queue)
+                    {
+                        await EnqueueLeaveSyncBatchAsync(queue, machine, UpdateSetting.Data, settings);
+                        return;
+                    }
+
                     var succeedIds = new List<Guid>();
 
                     foreach (var item in UpdateSetting.Data)
@@ -862,6 +892,14 @@ namespace DaHuaMachineDocking.Customize
                     {
                         return;
                     }
+
+                    // 队列模式：请假恢复先入队，设备下发成功后再由回执任务回传
+                    if (PlatformSyncQueueProvider.Enabled && PlatformSyncQueueProvider.Current is { } queue)
+                    {
+                        await EnqueueLeaveResetBatchAsync(queue, machine, UpdateSetting.Data, settings);
+                        return;
+                    }
+
                     var succeedIds = new List<Guid>();
 
                     foreach (var item in UpdateSetting.Data)
@@ -930,6 +968,183 @@ namespace DaHuaMachineDocking.Customize
         #endregion
 
 
+        #region 队列模式（入队辅助）
+
+        /// <summary>
+        /// 队列模式：把本轮人员增 / 改 / 删全部入队（顺序与直发模式一致：删除 → 新增 → 更新）。
+        /// 入队失败的项<b>立即回传失败</b>（平台可重试），入队成功的项由
+        /// <c>Customize/PlatformReceiptJob</c> 在整批下发结束后统一回执。
+        /// </summary>
+        private static async Task EnqueuePersonBatchAsync(
+            PlatformSyncQueue queue,
+            im_machine machine,
+            string prefix,
+            int returnDataType,
+            List<PersonData>? data,
+            Settings settings)
+        {
+            if (data == null || data.Count == 0)
+            {
+                return;
+            }
+
+            string batchId = PlatformSyncQueue.NewBatchId();
+            var enqueueFailures = new List<returnErrorModel>();
+
+            var ordered = data
+                .Where(item => item.Method is PersonMethod.Delete or PersonMethod.Add or PersonMethod.Update)
+                .OrderBy(item => item.Method switch
+                {
+                    PersonMethod.Delete => 0,
+                    PersonMethod.Add => 1,
+                    _ => 2,
+                })
+                .ToList();
+
+            foreach (var item in ordered)
+            {
+                if (!await queue.TryEnqueuePersonAsync(machine, prefix, item, item.Method, returnDataType, batchId))
+                {
+                    enqueueFailures.Add(new returnErrorModel { DataId = item.DataId, Err = "加入下发队列失败" });
+                }
+            }
+
+            if (enqueueFailures.Count > 0)
+            {
+                string authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                string url = Common.GetReturnUrl(settings.ReturnErrorUrl, machine.MachineSN, null, returnDataType);
+                await HttpHelper.PutWithRetryAsync(url, enqueueFailures, authorizationToken);
+            }
+        }
+
+        /// <summary>
+        /// 队列模式：把本轮门禁操作入队；入队失败 / 操作类型不支持的项立即回传失败
+        /// （门禁回执报文是 <c>PutDoorUpdateData</c>，成功项留待整批结束后回执）。
+        /// </summary>
+        private static async Task EnqueueDoorBatchAsync(
+            PlatformSyncQueue queue,
+            im_machine machine,
+            List<DoorData> data,
+            Settings settings)
+        {
+            const int methodAddUpdate = 1;
+            const int methodAddUpdate2 = 2;
+            const int methodDelete = 3;
+
+            string batchId = PlatformSyncQueue.NewBatchId();
+            var failures = new List<ErrInfo>();
+
+            foreach (var doorItem in data)
+            {
+                if (doorItem.method is not (methodAddUpdate or methodAddUpdate2 or methodDelete))
+                {
+                    failures.Add(new ErrInfo { DataId = doorItem.dataId, Err = $"不支持的操作类型：{doorItem.method}" });
+                    continue;
+                }
+
+                if (!await queue.TryEnqueueDoorAsync(machine, doorItem, batchId))
+                {
+                    failures.Add(new ErrInfo { DataId = doorItem.dataId, Err = "加入下发队列失败" });
+                }
+            }
+
+            if (failures.Count > 0)
+            {
+                await ReportDoorDataProcessResult(settings, machine.MachineSN, new List<int>(), failures);
+            }
+        }
+
+        /// <summary>队列模式：请假下发入队。</summary>
+        private static async Task EnqueueLeaveSyncBatchAsync(
+            PlatformSyncQueue queue,
+            im_machine machine,
+            List<HaiKangLeaveSyncData>? data,
+            Settings settings)
+        {
+            if (data == null || data.Count == 0)
+            {
+                return;
+            }
+
+            string batchId = PlatformSyncQueue.NewBatchId();
+
+            foreach (var item in data)
+            {
+                var person = new Person
+                {
+                    PersonId = item.PersonId,
+                    PlanTemplateNo = item.PlanTemplateNo,
+                    BeginTime = item.BeginTime,
+                    EndTime = item.EndTime,
+                    PersonType = item.PersonType,
+                    ValidEnable = true,
+                    PersonName = item.PersonName,
+                    HolidayGroupCode = item.HolidayGroupCode,
+                };
+
+                string userId = BuildUserId(item.PersonType, item.PersonId, machine.MachineSN);
+
+                if (!await queue.TryEnqueueLeaveAsync(machine, person, userId, authRule: false, reset: false, item.Id, batchId))
+                {
+                    LogHelper.Warn($"设备{machine.MachineSN} 请假入队失败：{userId}（平台数据 {item.Id}）");
+                }
+            }
+        }
+
+        /// <summary>队列模式：请假恢复入队。</summary>
+        private static async Task EnqueueLeaveResetBatchAsync(
+            PlatformSyncQueue queue,
+            im_machine machine,
+            List<HaiKangLeaveSyncData>? data,
+            Settings settings)
+        {
+            if (data == null || data.Count == 0)
+            {
+                return;
+            }
+
+            string batchId = PlatformSyncQueue.NewBatchId();
+
+            foreach (var item in data)
+            {
+                var person = new Person
+                {
+                    PersonId = item.PersonId,
+                    BeginTime = "2017-08-01T17:30:08",
+                    EndTime = "2030-08-01T17:30:08",
+                    PersonType = item.PersonType,
+                    ValidEnable = false,
+                    PlanTemplateNo = item.PlanTemplateNo,
+                    PersonName = item.PersonName,
+                    HolidayGroupCode = item.HolidayGroupCode,
+                };
+
+                string userId = BuildUserId(item.PersonType, item.PersonId, machine.MachineSN);
+
+                if (!await queue.TryEnqueueLeaveAsync(machine, person, userId, authRule: false, reset: true, item.Id, batchId))
+                {
+                    LogHelper.Warn($"设备{machine.MachineSN} 请假恢复入队失败：{userId}（平台数据 {item.Id}）");
+                }
+            }
+        }
+
+        /// <summary>平台人员类型 → 设备侧用户 ID（<c>{type}{personId}-{machineSn}</c>）。</summary>
+        private static string BuildUserId(string? personType, int personId, string machineSn)
+        {
+            string type = personType switch
+            {
+                "01" => "10",
+                "02" => "20",
+                "03" => "30",
+                _ => string.Empty,
+            };
+
+            return $"{type}{personId}-{machineSn}";
+        }
+
+        #endregion
+
+
         private static async Task SetAcsEvent(im_machine machine, Settings settings)
         {
             try
@@ -961,19 +1176,6 @@ namespace DaHuaMachineDocking.Customize
                         int int_state = 1;
                         if (da != null && da.Count > 0)
                         {
-                            //是否添加到考勤数据中
-                            if (UpdateSetting.Data.IsReportData.HasValue)
-                            {
-                                if (UpdateSetting.Data.IsReportData.Value)
-                                {
-                                    foreach (var item in da)
-                                    {
-                                        await PushAccessEvnet.Send(item, settings,1);
-                                    }
-                                }
-                            }
-                            
-
                             json_data = JsonHepler.ToJson(da);
                             int_state = 3;
                         }
@@ -992,7 +1194,7 @@ namespace DaHuaMachineDocking.Customize
 
                         authorizationToken = Common.SetToken(settings.WebCheckCode1);
                         string q = await HttpHelper.PutWithRetryAsync(settings.SyncAcsEventUrl, s, authorizationToken);
-                        Console.WriteLine(q);
+                        LogHelper.Error(q);
 
                     }
 
