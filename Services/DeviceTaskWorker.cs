@@ -70,16 +70,10 @@ namespace DahuaMachineDocking.WebApi.Services
         private async Task HandleAsync(string taskId, CancellationToken cancellationToken)
         {
             // 任务链路标识：日志里能按 taskId 串起"入队 → 执行 → 重试"
-            log4net.LogicalThreadContext.Properties["traceId"] = "task:" + taskId;
+            // ScopeContext 基于 AsyncLocal，作用域在 Dispose（方法退出）时结束
+            using IDisposable scope = NLog.ScopeContext.PushProperty("traceId", "task:" + taskId);
 
-            try
-            {
-                await HandleCoreAsync(taskId, cancellationToken);
-            }
-            finally
-            {
-                log4net.LogicalThreadContext.Properties.Remove("traceId");
-            }
+            await HandleCoreAsync(taskId, cancellationToken);
         }
 
         private async Task HandleCoreAsync(string taskId, CancellationToken cancellationToken)

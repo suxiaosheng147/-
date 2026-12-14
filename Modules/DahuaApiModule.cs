@@ -1,6 +1,7 @@
 using DahuaMachineDocking.WebApi.Endpoints;
 using DahuaMachineDocking.WebApi.Middleware;
 using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.WebApi.Services.ConfigSeed;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
@@ -45,6 +46,9 @@ namespace DahuaMachineDocking.WebApi.Modules
             });
 
             AddSwagger(services);
+
+            // 配置种子数据：把控制器清单导出成 RemoteServiceConfig / ApiUrlConfig 的 SQL 脚本
+            services.AddScoped<ConfigSeedSqlGenerator>();
 
             // 统一模型校验失败：返回 ApiResponse + HTTP 400（与业务异常一致）
             services.Configure<ApiBehaviorOptions>(options =>

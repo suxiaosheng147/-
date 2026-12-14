@@ -146,17 +146,11 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         private async Task ProcessBatchAsync(IReadOnlyList<EventQueueMessage> messages, CancellationToken ct)
         {
             // 批次链路标识：同一批消息的日志可串起来
+            // ScopeContext 基于 AsyncLocal，作用域在 Dispose（方法退出）时结束
             var traceId = messages.Count == 1 ? $"event:{messages[0].Id}" : $"event-batch:{messages.Count}";
-            log4net.LogicalThreadContext.Properties["traceId"] = traceId;
+            using IDisposable scope = NLog.ScopeContext.PushProperty("traceId", traceId);
 
-            try
-            {
-                await ProcessBatchCoreAsync(messages, ct);
-            }
-            finally
-            {
-                log4net.LogicalThreadContext.Properties.Remove("traceId");
-            }
+            await ProcessBatchCoreAsync(messages, ct);
         }
 
         private async Task ProcessBatchCoreAsync(IReadOnlyList<EventQueueMessage> messages, CancellationToken ct)

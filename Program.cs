@@ -22,7 +22,7 @@ using DahuaMachineDocking.WebApi.Options;
 // ---------------------------------------------------------------------------------------------
 
 // Windows 服务 / 计划任务方式下，进程的工作目录不是程序目录（服务是 C:\Windows\System32）。
-// 统一切到程序目录：保证所有相对路径（log4net 日志、任务库等）都落在程序目录下。
+// 统一切到程序目录：保证所有相对路径（NLog 日志、任务库等）都落在程序目录下。
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
 // 显式指定内容根，确保 appsettings.json 等文件按程序目录查找。
@@ -39,16 +39,14 @@ builder.Services.AddWindowsService(options =>
     options.ServiceName = "DahuaMachineDocking";
 });
 
-// 日志：清空内置 provider，全进程统一走 log4net（log4net.config）
-// —— ILogger 与历史 LogHelper 都写同一套 appender，避免"控制台一套、文件一套"。
-builder.Logging.ClearProviders();
-builder.Logging.AddLog4Net("log4net.config", watch: true);
-
+// 日志：全进程统一走 NLog（nlog.config）—— ILogger 与历史 LogHelper / Common.WriteFile*
+// 都进同一套 target，落盘布局见 nlog.config（业务日志按类分目录，宿主日志进 app.log）。
+// 模块内部会 ClearProviders() + AddNLogWeb()，并在 nlog.config 缺失时退回内置等价配置。
 #region 模块注册（顺序即依赖顺序）
 
 // 配置与日志：无依赖，最先
 builder.Services.AddDahuaSettings(builder.Configuration);
-builder.Services.AddDahuaLogging(builder.Configuration);
+builder.Services.AddDahuaLogging(builder.Configuration, builder.Environment.ContentRootPath);
 
 // 设备接入：SDK 生命周期 + 设备池
 builder.Services.AddDahuaSdk(builder.Configuration);
@@ -80,6 +78,9 @@ var app = builder.Build();
 
 // 把历史 LogHelper 接到统一日志出口（启动早期入队的日志在这里补发）
 LogHelper.Configure(app.Services.GetRequiredService<ILoggerFactory>());
+
+// NLog：停机时 flush / 关闭 target（进程被强杀时由 NLog 的退出钩子兜底）
+app.UseDahuaNLog();
 
 app.UseDahuaSdk();
 app.UseDahuaEvents();

@@ -230,6 +230,22 @@ namespace ISUPSDK.NETCore.Model
         /// 图片外链根地址（ip+端口）
         /// </summary>
         public string PictureUrl { get; set; }
+
+        /// <summary>
+        /// 本机（本大华对接服务）在平台 <c>RemoteServiceConfig</c> 表里的 Id。
+        /// <para>
+        /// 平台调用本服务时传的 <c>serviceConfigId</c> 就是这个值。
+        /// 定时任务 <c>Crontab:RemoteServiceConfig</c> 用它把「设备 → 远程主机」的绑定上报给平台。
+        /// </para>
+        /// </summary>
+        public string RemoteServiceConfigId { get; set; }
+
+        /// <summary>
+        /// 平台的设备绑定接口（设备 SN → 远程主机），如
+        /// <c>http://192.168.1.124:7845/RemoteServiceConfigMachineSn</c>。
+        /// <para>留空则定时任务跳过上报。</para>
+        /// </summary>
+        public string RemoteServiceConfigUrl { get; set; }
     }
 
     

@@ -1,4 +1,4 @@
-using log4net;
+using NLog;
 
 namespace DahuaMachineDocking.WebApi.Middleware
 {
@@ -8,8 +8,8 @@ namespace DahuaMachineDocking.WebApi.Middleware
     /// <list type="number">
     /// <item>取客户端传入的 <c>X-Trace-Id</c>（便于网关/上游透传），没有则用 <c>HttpContext.TraceIdentifier</c>；</item>
     /// <item>写入响应头 <c>X-Trace-Id</c>，调用方可直接拿它来查日志；</item>
-    /// <item>写入 log4net 的 <c>traceId</c> 属性（<c>LogicalThreadContext</c>，基于 AsyncLocal，可跨 await 传递），
-    /// 日志 pattern 里的 <c>%property{traceId}</c> 即取自这里。</item>
+    /// <item>写入 NLog 的 <c>traceId</c> 属性（<c>ScopeContext</c>，基于 AsyncLocal，可跨 await 传递），
+    /// 日志 layout 里的 <c>${scopeproperty:traceId}</c> 即取自这里。</item>
     /// </list>
     ///
     /// <para>
@@ -21,7 +21,7 @@ namespace DahuaMachineDocking.WebApi.Middleware
         /// <summary>链路标识请求/响应头名。</summary>
         public const string TraceHeaderName = "X-Trace-Id";
 
-        /// <summary>log4net 属性名（与 log4net.config 的 %property{traceId} 对应）。</summary>
+        /// <summary>NLog ScopeContext 属性名（与 nlog.config 的 <c>${scopeproperty:traceId}</c> 对应）。</summary>
         public const string PropertyName = "traceId";
 
         private readonly RequestDelegate _next;
@@ -44,16 +44,12 @@ namespace DahuaMachineDocking.WebApi.Middleware
 
             context.TraceIdentifier = traceId;
             context.Response.Headers[TraceHeaderName] = traceId;
-            LogicalThreadContext.Properties[PropertyName] = traceId;
 
-            try
-            {
-                await _next(context);
-            }
-            finally
-            {
-                LogicalThreadContext.Properties.Remove(PropertyName);
-            }
+            // ScopeContext 基于 AsyncLocal：请求内所有 await 的日志都带同一个 traceId，
+            // 作用域在 Dispose（方法退出）时结束，无需再手动清理
+            using IDisposable scope = ScopeContext.PushProperty(PropertyName, traceId);
+
+            await _next(context);
         }
     }
 }

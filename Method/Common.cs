@@ -319,55 +319,21 @@ public class Common
         return url;
     }
     private readonly static object _Sync = new();
-    /// 写TXT文件
+    /// <summary>
+    /// 写业务日志（历史入口，签名保持不变）。
+    /// <para>
+    /// 改造后转发到 <see cref="LogHelper.Write"/>，因此不再自己拼 <c>log/log_yyyyMMdd/&lt;文件名&gt;</c> 并写 GBK，
+    /// 而是进入统一日志管道：<c>logs/log/&lt;分类&gt;/&lt;yyyy-MM-dd&gt;/&lt;HH&gt;.log</c>（UTF-8，异步落盘）。
+    /// </para>
+    /// </summary>
     public static void WriteFile(string fileName, bool isAppend, string fileContent)
-    {
-        string FilePath = AppDomain.CurrentDomain.BaseDirectory + "\\log/log_" + DateTime.Today.ToString("yyyyMMdd");
-        try
-        {
-            if (!Directory.Exists(FilePath))
-            {
-                Directory.CreateDirectory(FilePath);
-            }
-            lock (_Sync)
-            {
-                StreamWriter TxtWriter = new StreamWriter(FilePath + "\\" + fileName, isAppend, System.Text.Encoding.Default);
-                TxtWriter.Write(DateTime.Now.ToString() + " " + fileContent + Environment.NewLine);
-                TxtWriter.Close();
-            }
-        }
-        catch (Exception ex)
-        {
-            StreamWriter TxtWriter = new StreamWriter(FilePath + "\\WriteError.txt", true, System.Text.Encoding.Default);
-            TxtWriter.Write(DateTime.Now.ToString() + "：WriteFile-" + ex.Message.ToString() + Environment.NewLine);
-            TxtWriter.Close();
-        }
-    }
+        => LogHelper.Write(fileName, isAppend, fileContent);
 
+    /// <summary>
+    /// 按小时写业务日志（历史入口，签名保持不变）：转发到 <see cref="LogHelper.WriteHours"/>。
+    /// </summary>
     public static void WriteFileHours(string fileName, bool isAppend, string fileContent)
-    {
-        string FilePath = AppDomain.CurrentDomain.BaseDirectory + "\\log/log_" + DateTime.Today.ToString("yyyyMMdd");
-        try
-        {
-            if (!Directory.Exists(FilePath))
-            {
-                Directory.CreateDirectory(FilePath);
-            }
-            lock (_Sync)
-            {
-                fileName = DateTime.Now.Hour + "时" + fileName;
-                StreamWriter TxtWriter = new StreamWriter(FilePath + "\\" + fileName, isAppend, System.Text.Encoding.Default);
-                TxtWriter.Write(DateTime.Now.ToString() + " " + fileContent + Environment.NewLine);
-                TxtWriter.Close();
-            }
-        }
-        catch (Exception ex)
-        {
-            StreamWriter TxtWriter = new StreamWriter(FilePath + "\\WriteError.txt", true, System.Text.Encoding.Default);
-            TxtWriter.Write(DateTime.Now.ToString() + "：WriteFile-" + ex.Message.ToString() + Environment.NewLine);
-            TxtWriter.Close();
-        }
-    }
+        => LogHelper.WriteHours(fileName, isAppend, fileContent);
 
     /// <summary>
     /// 获取签名
