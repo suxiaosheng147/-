@@ -361,3 +361,4 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+/.reasonix/tasks/a20f1bdc5b617746--pwsh-1
