@@ -23,11 +23,10 @@ namespace DahuaMachineDocking.WebApi.Modules
             services.AddSingleton<AlarmForwardDispatcher>();
             services.AddSingleton<AcsAlarmForwardService>();
 
-            // 抓拍暂存派发：回调只落 info + 暂存图片，这里负责"落最终目录 → 组装 → 入队"
+            // 抓拍事件入口：回调只入内存队列，后台 worker 落图 + 组装 + 投递事件管道
             services.AddSingleton<SnapEventDispatcher>();
             services.AddSingleton<SnapEventIngestService>();
-            services.AddHostedService<SnapPendingWriteService>();
-            services.AddHostedService<SnapPendingDispatchService>();
+            services.AddHostedService<SnapEventDispatchWorker>();
 
             // 队列 → 库 + 转发
             services.AddHostedService<AcsEventQueueConsumerService>();

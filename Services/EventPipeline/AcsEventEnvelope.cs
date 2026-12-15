@@ -76,7 +76,13 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// <summary>报文格式。</summary>
         public string PayloadFormat { get; set; } = "json";
 
-        /// <summary>报文原文（排障用）。</summary>
+        /// <summary>
+        /// 报文原文（排障 / 对账用）。
+        /// <para>
+        /// SDK 实时通道 = <c>NET_DEV_EVENT_ACCESS_CTL_INFO</c> 结构体快照 JSON（见 <see cref="SnapEventRawInfo"/>）；
+        /// 对账通道 = 设备查询返回的记录结构体 JSON；手工补录 = 请求报文。
+        /// </para>
+        /// </summary>
         public string? Payload { get; set; }
 
         /// <summary>报文长度（字节）。</summary>
@@ -259,7 +265,15 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// <param name="events">设备事件报文</param>
         /// <param name="source">来源标识</param>
         /// <param name="raw">大华设备原始事件快照（实时回调有，对账/手工补录为 null）</param>
-        public static AcsEventEnvelope FromEvents(Events events, string source, SnapEventRawInfo? raw = null)
+        /// <param name="payload">
+        /// 原始报文（对账通道 = 设备查询返回的记录 JSON）。
+        /// 为 null 且有 <paramref name="raw"/> 时取结构体快照 JSON
+        /// </param>
+        public static AcsEventEnvelope FromEvents(
+            Events events,
+            string source,
+            SnapEventRawInfo? raw = null,
+            string? payload = null)
         {
             var data = events.data;
 
@@ -287,6 +301,10 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             // 次类型只表达"人脸 / 刷卡"两类（下游与字典按它筛选），失败语义由 ExtEventResult / ExtEventErrorCode 表达
             int minor = isFace ? 75 : 1;
 
+            // 原始报文：调用方给了就用（对账通道 = 设备查询返回的记录结构体 JSON），
+            // 否则取回调时的设备结构体快照（SDK 实时通道）
+            payload ??= raw == null ? null : AcsEventRecordFactory.SerializeRaw(raw);
+
             return new AcsEventEnvelope
             {
                 DeviceId = deviceId,
@@ -305,6 +323,9 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 Raw = raw,
                 PictureFileName = string.IsNullOrWhiteSpace(picturePath) ? null : Path.GetFileName(picturePath),
                 PictureUrl = data?.ExtEventPictureURL,
+                Payload = payload,
+                PayloadFormat = "json",
+                PayloadBytes = payload == null ? 0 : System.Text.Encoding.UTF8.GetByteCount(payload),
                 ForwardPayload = JsonHepler.ToJson(events),
                 EventTime = eventTime,
                 ReceivedAt = DateTimeOffset.Now,

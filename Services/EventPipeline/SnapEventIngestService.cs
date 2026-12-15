@@ -1,23 +1,28 @@
 using DahuaMachineDocking.WebApi.Models.EventStore;
-using DahuaMachineDocking.WebApi.Options;
 using NetSDKCS;
 using System.Threading.Channels;
 
 namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 {
-    /// <summary>回调投递的一条原始事件（只在内存里传递，由后台写入暂存表）</summary>
+    /// <summary>回调投递的一条原始事件（只在内存里传递，由后台线程落图并投递事件管道）</summary>
     /// <param name="DeviceSn">设备标识</param>
-    /// <param name="RawInfo">事件结构体快照</param>
+    /// <param name="Info">设备上报的门禁事件结构体（SDK 回调 Marshal 出来的原始数据）</param>
     /// <param name="Picture">抓拍图字节（无图为 null）</param>
-    public sealed record SnapIngestItem(string DeviceSn, SnapEventRawInfo RawInfo, byte[]? Picture);
+    public sealed record SnapIngestItem(string DeviceSn, NET_DEV_EVENT_ACCESS_CTL_INFO Info, byte[]? Picture);
 
     /// <summary>
-    /// 抓拍事件的统一入口（回调只投递，解析/入库在这里）
+    /// 抓拍事件的统一入口（回调只投递，落图 / 组装 / 入队全在后台线程）
     ///
     /// <para>
-    /// 回调只把事件写入内存队列（<see cref="Ingest"/>，不做文件与数据库 IO），
-    /// 由 <see cref="SnapPendingWriteService"/> 在后台线程真正落盘与入库；
-    /// 暂存失败时记警告并退回同步派发，事件不会静默丢失
+    /// 与参考实现（ISUP <c>IsupAmsService.OnAlarmReceived → Ingest</c>）同构：
+    /// SDK 回调线程只做计数 + 入内存队列，<b>不做</b>文件或数据库 IO；
+    /// 后台 <see cref="SnapEventDispatchWorker"/> 取出后交给 <see cref="SnapEventDispatcher"/>
+    /// 完成"抓拍图落最终目录 → 组装 Events → 投递事件管道（队列 → 消费者 → 入库 + 转发下游）"。
+    /// </para>
+    /// <para>
+    /// 不再落暂存表：不丢事件由 <see cref="AcsEventPublisher"/>（内存缓冲 + <see cref="AcsEventSpool"/> 落盘兜底）
+    /// 与队列重投负责，漏掉的事件由历史对账（<see cref="AcsEventReconcileService"/>）补齐，
+    /// 重复入库由事件库去重哈希拦掉。
     /// </para>
     /// </summary>
     public sealed class SnapEventIngestService
@@ -29,41 +34,35 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 AllowSynchronousContinuations = false,
             });
 
-        private readonly SnapPendingStore _store;
         private readonly SnapEventDispatcher _dispatcher;
-        private readonly SnapPendingOptions _options;
         private readonly ILogger<SnapEventIngestService> _logger;
 
         private long _totalReceived;
         private long _accessControlEvents;
-        private long _stageFailed;
-        private long _fallbackDispatched;
+        private long _dispatchFailed;
         private long _buffered;
         private DateTimeOffset? _lastEventAt;
 
         public SnapEventIngestService(
-            SnapPendingStore store,
             SnapEventDispatcher dispatcher,
-            SnapPendingOptions options,
             ILogger<SnapEventIngestService> logger)
         {
-            _store = store;
             _dispatcher = dispatcher;
-            _options = options;
             _logger = logger;
         }
 
-        /// <summary>内存队列读取端（后台写入服务消费）</summary>
+        /// <summary>内存队列读取端（后台投递服务消费）</summary>
         public ChannelReader<SnapIngestItem> Reader => _channel.Reader;
 
         /// <summary>回调入口计数与状态</summary>
         public SnapEventIngestStatus GetStatus() => new()
         {
-            StagingEnabled = _options.Enabled,
+            // 暂存表已删除：SDK 回调始终走"内存队列 → 后台投递"，这里恒为 false
+            StagingEnabled = false,
             TotalReceived = Interlocked.Read(ref _totalReceived),
             AccessControlEvents = Interlocked.Read(ref _accessControlEvents),
-            StageFailed = Interlocked.Read(ref _stageFailed),
-            FallbackDispatched = Interlocked.Read(ref _fallbackDispatched),
+            StageFailed = Interlocked.Read(ref _dispatchFailed),
+            FallbackDispatched = 0,
             LastEventAt = _lastEventAt,
             Buffered = (int)Math.Max(Interlocked.Read(ref _buffered), 0),
         };
@@ -77,83 +76,31 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             Interlocked.Increment(ref _accessControlEvents);
             _lastEventAt = DateTimeOffset.Now;
 
-            if (_channel.Writer.TryWrite(new SnapIngestItem(deviceSn, SnapEventRawInfo.From(deviceSn, info), pic)))
+            if (_channel.Writer.TryWrite(new SnapIngestItem(deviceSn, info, pic)))
             {
                 Interlocked.Increment(ref _buffered);
             }
         }
 
         /// <summary>
-        /// 后台写入一条事件：暂存开启时落"info 快照 + 暂存图"，关闭时直接派发；
-        /// 失败记警告并退回同步派发
+        /// 后台投递一条事件：抓拍图落最终目录 → 组装 Events → 投递事件管道（队列 → 消费者 → 入库 + 转发）
         /// </summary>
-        public async Task HandleAsync(SnapIngestItem item, CancellationToken cancellationToken)
+        public void Handle(SnapIngestItem item)
         {
             try
-            {                if (!_options.Enabled)
-                {
-                    _dispatcher.Dispatch(item.DeviceSn, item.RawInfo.ToSdkInfo(), item.Picture);
-                    return;
-                }
-
-                string? stagingPath = null;
-                int pictureBytes = 0;
-
-                if (item.Picture is { Length: > 0 })
-                {
-                    string directory = ResolveStagingDirectory();
-                    Directory.CreateDirectory(directory);
-
-                    string fileName = $"{item.DeviceSn}_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.jpg";
-                    string fullPath = Path.Combine(directory, fileName);
-
-                    await File.WriteAllBytesAsync(fullPath, item.Picture, cancellationToken).ConfigureAwait(false);
-
-                    stagingPath = Path.GetRelativePath(AppContext.BaseDirectory, fullPath);
-                    pictureBytes = item.Picture.Length;
-                }
-
-                await _store.AddAsync(
-                    new SnapPendingEvent
-                    {
-                        DeviceId = item.DeviceSn,
-                        InfoJson = JsonHepler.ToJson(item.RawInfo),
-                        PicturePath = stagingPath,
-                        PictureBytes = pictureBytes,
-                        Status = SnapPendingStatus.Pending,
-                        ReceivedAt = DateTimeOffset.Now,
-                    },
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                throw;
+                _dispatcher.Dispatch(item.DeviceSn, item.Info, item.Picture);
             }
             catch (Exception ex)
             {
-                Interlocked.Increment(ref _stageFailed);
-                _logger.LogWarning(ex, "处理报警事件失败（设备 {DeviceSn}），改为同步处理", item.DeviceSn);
-
-                try
-                {
-                    _dispatcher.Dispatch(item.DeviceSn, item.RawInfo.ToSdkInfo(), item.Picture);
-                    Interlocked.Increment(ref _fallbackDispatched);
-                }
-                catch (Exception fallbackEx)
-                {
-                    _logger.LogWarning(fallbackEx, "同步处理报警事件同样失败（设备 {DeviceSn}）", item.DeviceSn);
-                }
+                // 投递失败只记警告：回调线程不感知，漏掉的事件由历史对账补齐
+                Interlocked.Increment(ref _dispatchFailed);
+                _logger.LogWarning(ex, "投递门禁事件失败（设备 {DeviceSn}）", item.DeviceSn);
             }
             finally
             {
                 Interlocked.Decrement(ref _buffered);
             }
         }
-
-        /// <summary>暂存图片目录（相对程序目录）</summary>
-        private string ResolveStagingDirectory()
-            => Path.GetFullPath(
-                string.IsNullOrWhiteSpace(_options.StagingDirectory) ? "./storage/snap-pending/" : _options.StagingDirectory,
-                AppContext.BaseDirectory);
     }
 }

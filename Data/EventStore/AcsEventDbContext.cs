@@ -45,9 +45,6 @@ namespace DahuaMachineDocking.WebApi.Data.EventStore
         /// <summary>门禁事件表。</summary>
         public DbSet<AcsEventRecord> Events => Set<AcsEventRecord>();
 
-        /// <summary>抓拍事件暂存表（SDK 回调落库、后台派发消费）。</summary>
-        public DbSet<SnapPendingEvent> SnapPendingEvents => Set<SnapPendingEvent>();
-
         /// <summary>表名（配置可覆盖）。</summary>
         public string TableName => string.IsNullOrWhiteSpace(_options.TableName) ? "AcsEvents" : _options.TableName.Trim();
 
@@ -103,30 +100,6 @@ namespace DahuaMachineDocking.WebApi.Data.EventStore
             evt.HasIndex(e => e.UserId).HasDatabaseName($"IX_{tableName}_UserId");
             evt.HasIndex(e => e.CardNo).HasDatabaseName($"IX_{tableName}_CardNo");
             evt.HasIndex(e => e.ErrorCode).HasDatabaseName($"IX_{tableName}_ErrorCode");
-
-            // 抓拍暂存表：表名固定（与事件表同库），派发按 (Status, Id) 取待处理记录
-            var pending = modelBuilder.Entity<SnapPendingEvent>();
-
-            pending.ToTable(SnapPendingTableName);
-            pending.HasKey(e => e.Id);
-            pending.Property(e => e.Id).ValueGeneratedOnAdd();
-
-            pending.Property(e => e.DeviceId).HasMaxLength(128).IsRequired();
-            pending.Property(e => e.InfoJson).IsRequired();
-            pending.Property(e => e.PicturePath).HasMaxLength(512);
-            pending.Property(e => e.Status).HasMaxLength(16).IsRequired();
-            pending.Property(e => e.ErrorMessage).HasMaxLength(2000);
-            pending.Property(e => e.ResultPicturePath).HasMaxLength(512);
-            pending.Property(e => e.EventsJson);
-
-            pending.Property(e => e.ReceivedAt).HasConversion(_dateTimeOffsetConverter).IsRequired();
-            pending.Property(e => e.DispatchedAt).HasConversion(_nullableDateTimeOffsetConverter);
-
-            pending.HasIndex(e => new { e.Status, e.Id }).HasDatabaseName($"IX_{SnapPendingTableName}_Status_Id");
-            pending.HasIndex(e => e.ReceivedAt).HasDatabaseName($"IX_{SnapPendingTableName}_ReceivedAt");
         }
-
-        /// <summary>抓拍暂存表名（固定，不跟随 <c>AcsEvents</c> 的自定义表名）。</summary>
-        public const string SnapPendingTableName = "SnapPendingEvents";
     }
 }

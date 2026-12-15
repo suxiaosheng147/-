@@ -27,7 +27,7 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         /// <summary>队列状态（未接入时为 null）。</summary>
         public AcsEventQueueStatus? Queue { get; init; }
 
-        /// <summary>抓拍事件回调入口状态（收到多少、暂存失败多少次、最近事件时间）。</summary>
+        /// <summary>抓拍事件回调入口状态（收到多少、后台投递失败多少次、最近事件时间）。</summary>
         public SnapEventIngestStatus? SnapIngest { get; init; }
     }
 
@@ -85,7 +85,7 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
     /// <summary>抓拍事件回调入口的运行状态（<c>GET /api/events/status</c> 的 <c>snapIngest</c>）。</summary>
     public sealed class SnapEventIngestStatus
     {
-        /// <summary>是否启用暂存模式（false = 回调里同步处理）。</summary>
+        /// <summary>是否启用抓拍暂存（暂存表已删除，恒为 false；字段保留以兼容既有调用方）</summary>
         public bool StagingEnabled { get; init; }
 
         /// <summary>回调收到的门禁事件总数。</summary>
@@ -94,13 +94,13 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         /// <summary>其中判定为门禁事件的数量。</summary>
         public long AccessControlEvents { get; init; }
 
-        /// <summary>暂存失败（已退回同步处理）的次数。</summary>
+        /// <summary>后台投递失败次数（原"暂存失败"，语义已随暂存表移除而变为"落图/组装/入队失败"）</summary>
         public long StageFailed { get; init; }
 
-        /// <summary>同步处理（关闭暂存或暂存失败时的兜底）次数。</summary>
+        /// <summary>同步兜底处理次数（已不再回退同步处理，恒为 0；字段保留以兼容既有调用方）</summary>
         public long FallbackDispatched { get; init; }
 
-        /// <summary>内存队列中等待后台写入的条数</summary>
+        /// <summary>内存队列中等待后台投递的条数</summary>
         public int Buffered { get; init; }
 
         /// <summary>最近一次收到事件的时间。</summary>

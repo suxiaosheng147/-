@@ -102,8 +102,8 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 
                 try
                 {
-                    var events = await Task.Run(
-                        () => QueryDoorRecord.Query(
+                    var doorRecords = await Task.Run(
+                        () => QueryDoorRecord.QueryWithRaw(
                             machine.lLoginID,
                             start.LocalDateTime,
                             end.LocalDateTime,
@@ -111,15 +111,21 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                             _settings.PictureUrl),
                         ct);
 
-                    events ??= new List<Events>();
+                    doorRecords ??= new List<DoorRecordItem>();
 
-                    var truncated = events.Count > maxEvents;
-                    var toPublish = truncated ? events.Take(maxEvents) : events;
+                    var truncated = doorRecords.Count > maxEvents;
+                    var toPublish = truncated ? doorRecords.Take(maxEvents) : doorRecords;
                     var published = 0;
 
-                    foreach (var eventsItem in toPublish)
+                    foreach (var record in toPublish)
                     {
-                        if (_publisher.Publish(AcsEventEnvelope.FromEvents(eventsItem, AcsEventRecordFactory.SourceReconcile)))
+                        // 原始报文 = 设备查询返回的记录结构体（对账通道没有实时回调那份结构体）
+                        var envelope = AcsEventEnvelope.FromEvents(
+                            record.Events,
+                            AcsEventRecordFactory.SourceReconcile,
+                            payload: AcsEventRecordFactory.SerializeRaw(record.Raw));
+
+                        if (_publisher.Publish(envelope))
                         {
                             published++;
                         }
@@ -157,7 +163,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                         DeviceId = deviceId,
                         From = start,
                         To = end,
-                        Count = events.Count,
+                        Count = doorRecords.Count,
                         Published = published,
                         Truncated = truncated || alarmsTruncated,
                         Alarms = alarms.Count,
@@ -224,6 +230,9 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// </summary>
         private static AcsEventEnvelope ToAlarmEnvelope(AlarmRecordInfo alarm, string deviceId)
         {
+            // 原始报文 = 设备查询返回的报警记录（与门禁记录同口径，只入库不外发）
+            var payload = AcsEventRecordFactory.SerializeRaw(alarm);
+
             return new AcsEventEnvelope
             {
                 DeviceId = deviceId,
@@ -244,6 +253,9 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                     : DateTimeOffset.Now,
                 ReceivedAt = DateTimeOffset.Now,
                 EnqueuedAt = DateTimeOffset.Now,
+                Payload = payload,
+                PayloadFormat = "json",
+                PayloadBytes = System.Text.Encoding.UTF8.GetByteCount(payload),
                 ForwardPayload = null,
             };
         }

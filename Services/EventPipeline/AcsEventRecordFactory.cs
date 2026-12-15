@@ -35,6 +35,16 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         };
 
         /// <summary>
+        /// 序列化原始报文（设备侧结构体快照 / 设备查询记录）。
+        /// <para>
+        /// 统一 camelCase + 忽略 null，与手工补录通道写入的 <c>payload</c> 风格保持一致；
+        /// 下游报文（<c>ForwardPayload</c>）走的是另一套序列化，不受影响。
+        /// </para>
+        /// </summary>
+        public static string SerializeRaw<T>(T value)
+            => JsonSerializer.Serialize(value, PayloadJsonOptions);
+
+        /// <summary>
         /// 构造去重键（<c>{设备}:{人员}:{卡号}:{事件时间}</c>）
         /// <para>
         /// 不含门通道号与结果码：历史对账通道拿不到这些字段，算进去会让回调与对账算出不同的键 → 重复入库

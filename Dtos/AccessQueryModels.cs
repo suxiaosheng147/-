@@ -114,7 +114,7 @@ namespace DahuaMachineDocking.WebApi.Dtos
 
 
         
-      
+
         public int nSpecialDaysScheduleNum { get; set; }
 
         public int[] nSpecialDaysSchedule { get; set; }

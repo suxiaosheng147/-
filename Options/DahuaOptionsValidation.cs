@@ -66,7 +66,6 @@ namespace DahuaMachineDocking.WebApi.Options
             Check(ValidateTimeSync(configuration.GetSection(DeviceTimeSyncOptions.SectionName).Get<DeviceTimeSyncOptions>() ?? new()));
             Check(ValidateQueueMode(configuration.GetSection(QueueModeOptions.SectionName).Get<QueueModeOptions>() ?? new()));
             Check(ValidateAlarmForward(configuration.GetSection(AlarmForwardOptions.SectionName).Get<AlarmForwardOptions>() ?? new()));
-            Check(ValidateSnapPending(configuration.GetSection(SnapPendingOptions.SectionName).Get<SnapPendingOptions>() ?? new()));
 
             if (errors.Count > 0)
             {
@@ -354,29 +353,5 @@ namespace DahuaMachineDocking.WebApi.Options
             return null;
         }
 
-        private static string? ValidateSnapPending(SnapPendingOptions options)
-        {
-            if (options.BatchSize <= 0)
-            {
-                return "Dahua:SnapPending:BatchSize 必须 > 0";
-            }
-
-            if (options.PollIntervalMs <= 0)
-            {
-                return "Dahua:SnapPending:PollIntervalMs 必须 > 0";
-            }
-
-            if (options.MaxAttempts <= 0)
-            {
-                return "Dahua:SnapPending:MaxAttempts 必须 > 0";
-            }
-
-            if (options.RetainDays < 0)
-            {
-                return "Dahua:SnapPending:RetainDays 不能为负数（0 = 不清理）";
-            }
-
-            return null;
-        }
     }
 }

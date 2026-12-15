@@ -535,13 +535,13 @@ namespace DahuaMachineDocking.WebApi.Services
         ///
         /// <para>
         /// <b>刷卡失败（<c>bStatus=false</c>）也入库</b>：设备侧的成功/失败结果写进报文
-        /// <c>data.ExtEventResult</c>，事件类型码仍按有无图片推断（人脸 196893 / 刷卡 198914），
+        /// <c>data.ExtEventResult</c>，事件类型码按设备上报的开门方式判定（人脸 196893 / 刷卡 198914），
         /// 下游可据此区分成功与失败的刷卡。
         /// </para>
         /// <para>
-        /// 回调只做"取原始事件 → 交给统一入口（Ingest）"：不在这里组装报文、
-        /// 交给 <see cref="SnapEventIngestService"/>（Ingest 统一入口）"，不在这里组装报文、
-        /// 不落最终目录、异常只记警告。
+        /// 回调只做"取原始事件 → 交给统一入口 <see cref="SnapEventIngestService"/>（Ingest）"：
+        /// 不在这里组装报文、不在这里落图片、不写任何存储，异常只记警告。
+        /// 落图 / 组装 / 投递事件管道（队列 → 消费者 → 入库 + 转发下游）由后台 worker 完成。
         /// </para>
         /// </summary>
         private int OnAnalyzerData(
@@ -578,8 +578,9 @@ namespace DahuaMachineDocking.WebApi.Services
                     return 0;
                 }
 
-                // 统一入口（对应参考实现 OnAlarmReceived → Ingest）：
-                // 计数 + 暂存（info 快照与图片同一行）+ 异常兜底（只记警告，不向 SDK 抛）
+                // 统一入口（对应参考实现 IsupAmsService.OnAlarmReceived → Ingest）：
+                // 只做计数 + 入内存队列（回调线程零 IO）；落图 / 组装 / 投递事件管道由后台 worker 完成，
+                // 异常在这里兜底（只记警告，不向 SDK 抛）
                 _snapIngest.Ingest(eventMachine.MachineSN, info, pic);
                 return 1;
             }
