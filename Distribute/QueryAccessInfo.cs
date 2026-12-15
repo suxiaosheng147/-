@@ -83,6 +83,346 @@ namespace DaHuaMachineDocking.Distribute
 
         #endregion
 
+        #region 人员分页查询（StartFindUserInfo / DoFindUserInfo）
+
+        /// <summary>单页最大条数</summary>
+        private const int MaxPageSize = 200;
+
+        /// <summary>带过滤条件时的扫描上限（防止一次把设备拉爆）</summary>
+        private const int MaxScanLimit = 5000;
+
+        /// <summary>DoFindUserInfo 建议单批条数（设备返回的 nCapNum 更小时以设备为准）</summary>
+        private const int FindBatchSize = 50;
+
+        /// <summary>
+        /// 查询设备上的人员列表（分页）。
+        ///
+        /// <para>
+        /// <b>无过滤条件</b> → 设备侧真分页：<c>DoFindUserInfo</c> 的 <c>nStartNo</c> 直接定位起始序号，
+        /// 只取当前页，翻到第 100 页与第 1 页开销相同；<c>Total</c> 取设备返回的 <c>nTotalCount</c>。
+        /// </para>
+        /// <para>
+        /// <b>有过滤条件</b> → 顺序扫描到 <see cref="QueryPersonListRequest.MaxScanCount"/> 上限后内存过滤再切片：
+        /// 大华 SDK 的人员查找<b>不支持</b>按姓名/类型做设备侧条件（只能按 UserID 精确找单个），
+        /// 这是"能按姓名搜"与"翻页高效"不可兼得时的取舍，截断情况由 <c>Truncated</c> 告知调用方。
+        /// </para>
+        /// </summary>
+        /// <param name="loginID">设备登录句柄</param>
+        /// <param name="request">查询条件</param>
+        public static PersonListResult QueryPersonPage(IntPtr loginID, QueryPersonListRequest request)
+        {
+            SdkGuard.ThrowIfInvalid(loginID, "QueryAccessInfo");
+
+            var result = new PersonListResult
+            {
+                DeviceSn = request.DeviceSn,
+                PageIndex = Math.Max(1, request.PageIndex),
+                PageSize = Math.Clamp(request.PageSize <= 0 ? 50 : request.PageSize, 1, MaxPageSize),
+            };
+
+            bool hasFilter = !string.IsNullOrWhiteSpace(request.Keyword)
+                             || request.EmployeeNos is { Count: > 0 }
+                             || !string.IsNullOrWhiteSpace(request.PersonType);
+
+            try
+            {
+                if (!hasFilter)
+                {
+                    // 真分页：起始序号 = (页码 - 1) × 每页条数
+                    int startNo = (result.PageIndex - 1) * result.PageSize;
+
+                    List<NET_ACCESS_USER_INFO> page = FindUsers(loginID, startNo, result.PageSize, out int deviceTotal, out _);
+
+                    result.Total = deviceTotal;
+                    result.Items = page.Select(info => ToPersonInfoModel(info, request.DeviceSn)).ToList();
+
+                    return result;
+                }
+
+                // 有过滤条件：顺序扫描到上限，内存过滤后再切片
+                int scanLimit = Math.Clamp(
+                    request.MaxScanCount <= 0 ? 1000 : request.MaxScanCount,
+                    1,
+                    MaxScanLimit);
+
+                List<NET_ACCESS_USER_INFO> scanned = FindUsers(loginID, 0, scanLimit, out int total, out _);
+
+                result.Truncated = total > scanned.Count;
+
+                List<NET_ACCESS_USER_INFO> matched = scanned.Where(info => IsMatch(info, request)).ToList();
+
+                result.Total = matched.Count;
+                result.Items = matched
+                    .Skip((result.PageIndex - 1) * result.PageSize)
+                    .Take(result.PageSize)
+                    .Select(info => ToPersonInfoModel(info, request.DeviceSn))
+                    .ToList();
+
+                return result;
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error($"查询设备 {request.DeviceSn} 人员列表异常：", ex);
+                return result;
+            }
+        }
+
+        /// <summary>
+        /// 打开一次人员查找并顺序取 <paramref name="count"/> 条（从 <paramref name="startNo"/> 起）。
+        /// </summary>
+        /// <param name="loginID">设备登录句柄</param>
+        /// <param name="startNo">起始序号（0 起）</param>
+        /// <param name="count">最多取多少条</param>
+        /// <param name="total">设备侧符合条件总数（StartFindUserInfo 返回）</param>
+        /// <param name="error">失败原因</param>
+        private static List<NET_ACCESS_USER_INFO> FindUsers(
+            IntPtr loginID,
+            int startNo,
+            int count,
+            out int total,
+            out string? error)
+        {
+            var items = new List<NET_ACCESS_USER_INFO>();
+            total = 0;
+            error = null;
+
+            if (count <= 0)
+                return items;
+
+            var inStart = new NET_IN_USERINFO_START_FIND
+            {
+                dwSize = (uint)Marshal.SizeOf(typeof(NET_IN_USERINFO_START_FIND)),
+                szUserID = string.Empty,
+                szPassword = string.Empty,
+            };
+
+            var outStart = new NET_OUT_USERINFO_START_FIND
+            {
+                dwSize = (uint)Marshal.SizeOf(typeof(NET_OUT_USERINFO_START_FIND)),
+                nCapNum = Math.Min(count, FindBatchSize),
+            };
+
+            // 一次查找会话：StartFind 拿总数与句柄，DoFind 按序号取数，最后必须 Stop 释放
+            IntPtr findHandle = NETClient.StartFindUserInfo(loginID, ref inStart, ref outStart, WaitTime);
+
+            if (findHandle == IntPtr.Zero)
+            {
+                error = NETClient.GetLastError();
+                LogHelper.Info($"设备人员查找启动失败：{error}");
+                return items;
+            }
+
+            try
+            {
+                total = Math.Max(0, outStart.nTotalCount);
+
+                // 设备自己声明的单批上限；0 表示不限，用建议值兜底
+                int cap = outStart.nCapNum > 0 ? outStart.nCapNum : FindBatchSize;
+
+                int remaining = count;
+                int current = Math.Max(0, startNo);
+
+                while (remaining > 0)
+                {
+                    // 起始序号已越过总数：没有更多数据
+                    if (total > 0 && current >= total)
+                        break;
+
+                    int batch = Math.Min(remaining, cap);
+
+                    if (!DoFindUsers(findHandle, current, batch, out List<NET_ACCESS_USER_INFO> batchItems, out error))
+                        break;
+
+                    // 防死循环：DoFind 返回成功但没取到数据时必须退出
+                    // （参考 Demo 少了这个判断，设备返回 0 条时会无限循环）
+                    if (batchItems.Count == 0)
+                        break;
+
+                    items.AddRange(batchItems);
+
+                    current += batchItems.Count;
+                    remaining -= batchItems.Count;
+
+                    // 本批不足请求数 = 已到末尾
+                    if (batchItems.Count < batch)
+                        break;
+                }
+
+                return items;
+            }
+            finally
+            {
+                NETClient.StopFindUserInfo(findHandle);
+            }
+        }
+
+        /// <summary>按起始序号取一批人员（<c>DoFindUserInfo</c>，结果需调用方自行分配非托管缓冲区）。</summary>
+        private static bool DoFindUsers(
+            IntPtr findHandle,
+            int startNo,
+            int count,
+            out List<NET_ACCESS_USER_INFO> items,
+            out string? error)
+        {
+            items = new List<NET_ACCESS_USER_INFO>();
+            error = null;
+
+            if (count <= 0)
+                return true;
+
+            // 步进必须与 SDK（x64）的 sizeof(NET_ACCESS_USER_INFO) 完全一致：
+            // 一旦大小不匹配，偏移 0 的第一条仍然正确，后续每一条都会错位读到垃圾数据。
+            // 大小由 csproj 里的 WINDOWS_X64 常量保证，不要删。
+            int size = Marshal.SizeOf(typeof(NET_ACCESS_USER_INFO));
+            IntPtr buffer = Marshal.AllocHGlobal(size * count);
+
+            try
+            {
+                // 清零缓冲区，而不是 StructureToPtr：
+                // NET_ACCESS_USER_INFO 含 string 字段，序列化空结构会写入空指针，SDK 回填时可能出错
+                Marshal.Copy(new byte[size * count], 0, buffer, size * count);
+
+                var inFind = new NET_IN_USERINFO_DO_FIND
+                {
+                    dwSize = (uint)Marshal.SizeOf(typeof(NET_IN_USERINFO_DO_FIND)),
+                    nStartNo = startNo,
+                    nCount = count,
+                };
+
+                var outFind = new NET_OUT_USERINFO_DO_FIND
+                {
+                    dwSize = (uint)Marshal.SizeOf(typeof(NET_OUT_USERINFO_DO_FIND)),
+                    nMaxNum = count,
+                    pstuInfo = buffer,
+                };
+
+                if (!NETClient.DoFindUserInfo(findHandle, ref inFind, ref outFind, WaitTime))
+                {
+                    error = NETClient.GetLastError();
+                    return false;
+                }
+
+                int returned = Math.Clamp(outFind.nRetNum, 0, count);
+
+                for (int i = 0; i < returned; i++)
+                {
+                    var info = (NET_ACCESS_USER_INFO)Marshal.PtrToStructure(
+                        IntPtr.Add(buffer, size * i),
+                        typeof(NET_ACCESS_USER_INFO))!;
+
+                    items.Add(info);
+                }
+
+                return true;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        /// <summary>按请求里的过滤条件判断一条设备人员是否命中。</summary>
+        private static bool IsMatch(NET_ACCESS_USER_INFO info, QueryPersonListRequest request)
+        {
+            string userId = info.szUserID ?? string.Empty;
+            string name = info.szName ?? string.Empty;
+
+            // 工号精确：平台工号 "10123" 对应设备侧 UserID "10123-SN001"
+            if (request.EmployeeNos is { Count: > 0 })
+            {
+                return request.EmployeeNos.Any(no =>
+                    !string.IsNullOrWhiteSpace(no)
+                    && userId.StartsWith(no.Trim() + "-", StringComparison.Ordinal));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.PersonType))
+            {
+                (string personType, _) = ParseUserId(userId);
+                if (!string.Equals(personType, request.PersonType.Trim(), StringComparison.Ordinal))
+                    return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Keyword))
+            {
+                string keyword = request.Keyword.Trim();
+
+                return userId.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                       || name.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 设备侧 UserID（<c>{10|20|30}{personId}-{machineSn}</c>）→（平台人员类型 01/02/03，人员 ID）。
+        /// </summary>
+        private static (string PersonType, int PersonId) ParseUserId(string? userId)
+        {
+            string value = userId?.Trim() ?? string.Empty;
+            if (value.Length == 0)
+                return (string.Empty, 0);
+
+            int dash = value.IndexOf('-');
+            string head = dash > 0 ? value[..dash] : value;
+
+            if (head.Length < 3)
+                return (string.Empty, 0);
+
+            string personType = head[..2] switch
+            {
+                "10" => PersonTypes.Student,
+                "20" => PersonTypes.Parent,
+                "30" => PersonTypes.Staff,
+                _ => string.Empty,
+            };
+
+            return int.TryParse(head[2..], out int personId)
+                ? (personType, personId)
+                : (personType, 0);
+        }
+
+        /// <summary>NET_ACCESS_USER_INFO → PersonInfoModel（字段口径与 <see cref="QueryPerson"/> 保持一致）。</summary>
+        private static PersonInfoModel ToPersonInfoModel(NET_ACCESS_USER_INFO info, string deviceSn)
+        {
+            (string personType, int personId) = ParseUserId(info.szUserID);
+
+            var model = new PersonInfoModel
+            {
+                DeviceSn = deviceSn,
+                UserId = info.szUserID ?? string.Empty,
+                PersonType = personType,
+                PersonId = personId,
+                Exists = true,
+                Name = info.szName ?? string.Empty,
+                UserType = info.emUserType.ToString(),
+                UserStatus = info.nUserStatus,
+                StatusText = info.nUserStatus == 0 ? "正常" : "冻结",
+                Sex = info.emSex.ToString(),
+                StudentNo = info.szStudentNo ?? string.Empty,
+                ClassInfo = info.szClassInfo ?? string.Empty,
+                DoorNum = info.nDoorNum,
+                TimeSectionNum = info.nTimeSectionNum,
+                szUserTimeSections = info.szUserTimeSections,
+                nSpecialDaysScheduleNum = info.nSpecialDaysScheduleNum,
+                nSpecialDaysSchedule = info.nSpecialDaysSchedule,
+                nTimeSectionNo = info.nTimeSectionNo,
+            };
+
+            if (info.nDoors != null)
+            {
+                model.Doors = info.nDoorNum > 0 && info.nDoorNum <= info.nDoors.Length
+                    ? info.nDoors.Take(info.nDoorNum).ToList()
+                    : info.nDoors.ToList();
+            }
+
+            model.ValidBeginTime = TryToDateTime(info.stuValidBeginTime);
+            model.ValidEndTime = TryToDateTime(info.stuValidEndTime);
+
+            return model;
+        }
+
+        #endregion
+
         #region 卡
 
         /// <summary>

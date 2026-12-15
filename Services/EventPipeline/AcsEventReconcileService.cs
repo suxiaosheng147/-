@@ -10,9 +10,15 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
     /// 历史事件对账：定时（或手动）从设备侧拉取门禁记录，补齐实时回调丢掉的事件。
     ///
     /// <para>
-    /// 数据源是既有的 <c>QueryDoorRecord.Query</c>（SDK <c>FindRecord</c>/<c>FindNextRecord</c> 分页，
+    /// <b>数据源有两路</b>，都来自大华设备：
+    /// <list type="number">
+    /// <item><b>门禁刷卡记录</b> — <c>QueryDoorRecord.Query</c>（SDK <c>FindRecord</c>/<c>FindNextRecord</c> 分页，
     /// 按天目录下载抓拍图），<b>设备侧参数与解析逻辑保持原样</b>；
-    /// 拉回来的 <c>Events</c> 直接构造信封投进事件管道，与实时回调共用去重键。
+    /// 拉回来的 <c>Events</c> 直接构造信封投进事件管道，与实时回调共用去重键。</item>
+    /// <item><b>报警记录</b> — <c>QueryDeviceRecord.QueryAlarmRecords</c>（SDK <c>FindRecord(ACCESS_ALARMRECORD)</c>），
+    /// 只入库供查询、<b>不转发下游</b>（信封不填 <c>ForwardPayload</c>）：下游报文协议只有人脸/刷卡两种码值，
+    /// 报警是另一类语义，硬塞进去会污染下游。</item>
+    /// </list>
     /// </para>
     /// <para>
     /// 增量窗口：<c>上次对账时间 − OverlapSeconds → 现在</c>；首次按 <c>LookbackSeconds</c> 回看。
@@ -119,6 +125,31 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                         }
                     }
 
+                    // 第二种数据源：设备上的报警记录（恶意开门、门未关等）。
+                    // 单独拉、单独构造信封——不能走 FromEvents：那条映射把 Major 固定成 5、
+                    // Minor 只区分人脸(75)/刷卡(1)，报警记录经由它会变成一条"合法卡比对通过"，语义全错。
+                    var alarms = await Task.Run(
+                        () => QueryDeviceRecord.QueryAlarmRecords(
+                            machine.lLoginID,
+                            deviceId,
+                            start.LocalDateTime,
+                            end.LocalDateTime),
+                        ct);
+
+                    // 与刷卡记录同一上限：设备上的报警历史可能很长，
+                    // 不截断会在某一轮一次性灌爆事件队列
+                    var alarmsTruncated = alarms.Count > maxEvents;
+                    var alarmsToPublish = alarmsTruncated ? alarms.Take(maxEvents) : alarms;
+                    var alarmsPublished = 0;
+
+                    foreach (var alarm in alarmsToPublish)
+                    {
+                        if (_publisher.Publish(ToAlarmEnvelope(alarm, deviceId)))
+                        {
+                            alarmsPublished++;
+                        }
+                    }
+
                     _lastRunAt[deviceId] = end;
 
                     items.Add(new AcsReconcileDeviceResult
@@ -128,7 +159,9 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                         To = end,
                         Count = events.Count,
                         Published = published,
-                        Truncated = truncated,
+                        Truncated = truncated || alarmsTruncated,
+                        Alarms = alarms.Count,
+                        AlarmsPublished = alarmsPublished,
                     });
                 }
                 catch (OperationCanceledException)
@@ -157,16 +190,78 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 Devices = targets.Count,
                 Events = items.Sum(i => i.Count),
                 Published = items.Sum(i => i.Published),
+                Alarms = items.Sum(i => i.Alarms),
+                AlarmsPublished = items.Sum(i => i.AlarmsPublished),
                 ElapsedMs = stopwatch.ElapsedMilliseconds,
                 Items = items,
             };
 
             if (result.Devices > 0)
             {
-                LogHelper.Info($"事件对账完成：设备 {result.Devices} 台，事件 {result.Events} 条，投递 {result.Published} 条，耗时 {result.ElapsedMs}ms");
+                LogHelper.Info(
+                    $"事件对账完成：设备 {result.Devices} 台，" +
+                    $"门禁事件 {result.Events} 条（投递 {result.Published} 条），" +
+                    $"报警记录 {result.Alarms} 条（投递 {result.AlarmsPublished} 条），" +
+                    $"耗时 {result.ElapsedMs}ms");
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// 报警记录 → 事件信封。
+        ///
+        /// <para>
+        /// 与门禁刷卡记录（<see cref="AcsEventEnvelope.FromEvents"/>）的区别都是刻意的：
+        /// <list type="number">
+        /// <item><c>Major = 1</c>（报警），而不是固定成 5（门禁事件）；</item>
+        /// <item><c>Minor</c> 用设备侧报警类型码，不做人脸(75)/刷卡(1) 的归类；</item>
+        /// <item><c>IsAccessControl = false</c>：它不是一次认证，没有成败、也没有开门方式；</item>
+        /// <item><c>ForwardPayload</c> 保持 <c>null</c> —— 转发链路按"空载荷 = 只入库、不外发"处理，
+        /// 于是报警记录只落在事件库（<c>dahua-events.db</c>）里供查询，不会给下游新增报文类型。</item>
+        /// </list>
+        /// </para>
+        /// </summary>
+        private static AcsEventEnvelope ToAlarmEnvelope(AlarmRecordInfo alarm, string deviceId)
+        {
+            return new AcsEventEnvelope
+            {
+                DeviceId = deviceId,
+                Source = AcsEventRecordFactory.SourceReconcile,
+                // 设备侧记录编号（nRecNo）在设备内唯一且稳定：
+                // 同一区间重复对账得到同一个 eventSerialNo，去重键天然幂等
+                EventSerialNo = $"{deviceId}_ALARM_{alarm.RecNo}",
+                EventType = alarm.AlarmType,
+                Major = 1,
+                Minor = alarm.AlarmTypeCode,
+                IsAccessControl = false,
+                OpenMethod = null,
+                Result = null,
+                UserType = null,
+                EmployeeNo = ParseAlarmEmployeeNo(alarm.UserId),
+                EventTime = alarm.Time.HasValue
+                    ? new DateTimeOffset(alarm.Time.Value)
+                    : DateTimeOffset.Now,
+                ReceivedAt = DateTimeOffset.Now,
+                EnqueuedAt = DateTimeOffset.Now,
+                ForwardPayload = null,
+            };
+        }
+
+        /// <summary>
+        /// 从设备侧 UserID（<c>{10|20|30}{personId}-{设备SN}</c>）取出人员编号。
+        /// 不符合格式返回 <c>null</c>——报警记录不因脏 UserID 被丢弃，只是少一个关联字段。
+        /// </summary>
+        private static string? ParseAlarmEmployeeNo(string? userId)
+        {
+            if (string.IsNullOrWhiteSpace(userId))
+                return null;
+
+            int index = userId.IndexOf('-');
+            string prefixPart = index > 0 ? userId[..index] : userId;
+
+            // 前两位是人员类型（10 学生 / 20 家长 / 30 职工），其后才是人员 Id
+            return prefixPart.Length > 2 ? prefixPart[2..] : null;
         }
 
         /// <summary>解析目标设备：显式参数 → 配置白名单 → 全部在线。</summary>

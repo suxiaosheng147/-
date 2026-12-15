@@ -15,6 +15,12 @@
     <!-- 生成 XML 文档，Swagger UI 才能显示字段与接口的中文说明 -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- 大华 NetSDKCS 的结构体保留字节按指针宽度裁剪（NetSDKStruct.cs 里的 #if WINDOWS_X64 || LINUX_X64 分支）。
+         必须定义 WINDOWS_X64：NativeDlls/dhnetsdk.dll 是 x64，而默认分支是 32 位布局，
+         会让 NET_ACCESS_USER_INFO 等结构多出 8 字节（6848 vs 6840）。单条读写只用到结构头部不受影响，
+         但按 Marshal.SizeOf 步进解析 DoFindUserInfo 返回的人员数组时，第一条正确、后续条目字段全部错位。
+         本服务只部署在 64 位 Windows 进程（Windows 服务 / 计划任务 / 64 位 IIS 应用池）。 -->
+    <DefineConstants>$(DefineConstants);WINDOWS_X64</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

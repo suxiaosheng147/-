@@ -75,14 +75,33 @@ namespace DaHuaMachineDocking.Distribute
                         ls.Add(cardrec);
                     }
 
-                    NETClient.FindNextRecord(m_FindDoorRecordID, max, ref retNum, ref ls, typeof(NET_RECORDSET_ACCESS_CTL_CARDREC), 10000);
-
-                    foreach (var obj in ls)
+                    // 参考 Demo：分页读取失败要显式判断并记日志——
+                    // 不检查返回值时，"设备侧读失败"与"已经读完"无法区分，排查时看不到任何原因。
+                    // 注意 NETClient.FindNextRecord 返回原生 BOOL（0 = 失败），不是 C# bool。
+                    if (NETClient.FindNextRecord(m_FindDoorRecordID, max, ref retNum, ref ls, typeof(NET_RECORDSET_ACCESS_CTL_CARDREC), 10000) == 0)
                     {
-                        NET_RECORDSET_ACCESS_CTL_CARDREC info = (NET_RECORDSET_ACCESS_CTL_CARDREC)obj;
+                        LogHelper.Info($"门禁记录分页读取失败，本轮结束：{NETClient.GetLastError()}");
+                        break;
+                    }
+
+                    // 只处理实际取到的 retNum 条：ls 里预置了 max 条默认结构，
+                    // 遍历全部会让未填充的空记录也走一遍
+                    for (int index = 0; index < retNum && index < ls.Count; index++)
+                    {
+                        NET_RECORDSET_ACCESS_CTL_CARDREC info = (NET_RECORDSET_ACCESS_CTL_CARDREC)ls[index];
                         if (info.bStatus)
                         {
-                            string[] snArr = info.szUserID.Split('-');
+                            // 设备侧 UserID 约定是 {10|20|30}{personId}-{设备SN}；
+                            // 人工在设备上加的人员、其它渠道下发的人员可能不符合该格式。
+                            // 跳过并记日志，而不是让 Split 越界抛异常——
+                            // 一条脏数据不该中断整轮对账（对账最怕的正是"静默漏数据"）。
+                            string[] snArr = (info.szUserID ?? string.Empty).Split('-');
+
+                            if (snArr.Length < 2 || string.IsNullOrWhiteSpace(snArr[0]) || string.IsNullOrWhiteSpace(snArr[1]))
+                            {
+                                LogHelper.Info($"跳过一条 UserID 不符合约定格式的门禁记录：{info.szUserID}");
+                                continue;
+                            }
 
                             info.szUserID = snArr[0];
                             var sn = snArr[1];
@@ -166,12 +185,11 @@ namespace DaHuaMachineDocking.Distribute
                     }
                 }
 
-                NETClient.FindRecordClose(m_FindDoorRecordID);
                 return outData;
             }
             catch (Exception ex)
             {
-                LogHelper.Error("查询失败", ex);
+                LogHelper.Error("查询门禁记录失败：", ex);
                 return outData;
             }
         }
@@ -188,34 +206,44 @@ namespace DaHuaMachineDocking.Distribute
         public static List<Events> Query(IntPtr m_LoginID, DateTime startTime, DateTime endTime,string photoPath,string url)
         {
             SdkGuard.ThrowIfInvalid(m_LoginID, "QueryDoorRecord");
+
+            IntPtr m_FindDoorRecordID = Start(m_LoginID, startTime, endTime);
+
+            // 参考 Demo：StartFind 失败必须显式判断。
+            // 否则后面拿 Zero 句柄去 QueryRecordCount 必然失败、nCount 留在 0，
+            // 最终被当成"设备上没有记录"——对账会就此静默漏数据。
+            if (m_FindDoorRecordID == IntPtr.Zero)
+            {
+                LogHelper.Info($"门禁记录查询启动失败（{startTime:yyyy-MM-dd HH:mm:ss} ~ {endTime:yyyy-MM-dd HH:mm:ss}）：{NETClient.GetLastError()}");
+                return [];
+            }
+
             try
             {
-                IntPtr m_FindDoorRecordID = Start(m_LoginID, startTime, endTime);
-
                 int nCount = 0;
-                NETClient.QueryRecordCount(m_FindDoorRecordID, ref nCount, 3000);
 
-                var data = new List<Events>();
-                if (nCount!=0)
+                // 参考 Demo：计数失败与"没有记录"必须区分开
+                if (!NETClient.QueryRecordCount(m_FindDoorRecordID, ref nCount, 3000))
                 {
-                    data = NextDoorRecord(m_FindDoorRecordID, m_LoginID, photoPath, url);
-
+                    LogHelper.Info($"门禁记录计数失败：{NETClient.GetLastError()}");
+                    return [];
                 }
-                else
-                {
-                    NETClient.FindRecordClose(m_FindDoorRecordID);
 
-                }
-                return data;
+                if (nCount <= 0)
+                    return [];
+
+                return NextDoorRecord(m_FindDoorRecordID, m_LoginID, photoPath, url);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-
+                LogHelper.Error("查询门禁记录异常：", ex);
                 return [];
-
             }
-
-
+            finally
+            {
+                // 统一在这里关：异常路径也要释放设备侧的查找会话，否则句柄泄漏
+                NETClient.FindRecordClose(m_FindDoorRecordID);
+            }
         }
 
 

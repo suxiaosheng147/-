@@ -206,4 +206,66 @@ namespace DahuaMachineDocking.WebApi.Dtos
         /// <summary>设备返回的原始错误信息（查询失败时）</summary>
         public string? Error { get; set; }
     }
+
+    /// <summary>
+    /// 查询设备上的人员列表（分页）。
+    /// <para>
+    /// 不带过滤条件时走<b>设备侧真分页</b>（<c>StartFindUserInfo</c> + <c>DoFindUserInfo</c> 的
+    /// <c>nStartNo</c> 直接定位起始序号），只取当前页，开销与翻页深度无关。
+    /// </para>
+    /// <para>
+    /// 带 <see cref="Keyword"/> / <see cref="EmployeeNos"/> / <see cref="PersonType"/> 时，
+    /// 大华 SDK 不支持按姓名/类型做设备侧过滤，只能按 <see cref="MaxScanCount"/> 上限扫描后内存过滤再切片——
+    /// 这是"有过滤条件"与"翻页高效"不可兼得的取舍，接口返回值里 <c>Total</c> 也是过滤后的条数。
+    /// </para>
+    /// </summary>
+    public class QueryPersonListRequest
+    {
+        /// <summary>设备标识（设备 SN / 平台机器编号）——必填</summary>
+        [Required(AllowEmptyStrings = false, ErrorMessage = "设备标识 DeviceSn 必填")]
+        public string DeviceSn { get; set; } = string.Empty;
+
+        /// <summary>页码（从 1 开始）</summary>
+        public int PageIndex { get; set; } = 1;
+
+        /// <summary>每页条数（1~200，默认 50）</summary>
+        public int PageSize { get; set; } = 50;
+
+        /// <summary>关键字：设备侧 UserID 或姓名模糊匹配（可选）</summary>
+        public string? Keyword { get; set; }
+
+        /// <summary>
+        /// 平台工号列表（如 <c>10123</c>），精确匹配设备侧 UserID 的 <c>{工号}-{设备SN}</c> 部分。
+        /// <para>传了它就忽略 <see cref="Keyword"/>。</para>
+        /// </summary>
+        public List<string>? EmployeeNos { get; set; }
+
+        /// <summary>人员类型（01/02/03，可选）：按设备侧 UserID 前缀（10/20/30）过滤</summary>
+        public string? PersonType { get; set; }
+
+        /// <summary>带过滤条件时的最大扫描条数（默认 1000，上限 5000）</summary>
+        public int MaxScanCount { get; set; } = 1000;
+    }
+
+    /// <summary>设备上的人员列表（分页结果）。</summary>
+    public class PersonListResult
+    {
+        /// <summary>设备标识</summary>
+        public string DeviceSn { get; set; } = string.Empty;
+
+        /// <summary>符合条件总数（无过滤时取设备侧 nTotalCount；有过滤时为过滤后的条数）</summary>
+        public int Total { get; set; }
+
+        /// <summary>页码（从 1 开始）</summary>
+        public int PageIndex { get; set; }
+
+        /// <summary>每页条数</summary>
+        public int PageSize { get; set; }
+
+        /// <summary>当前页人员</summary>
+        public List<PersonInfoModel> Items { get; set; } = new();
+
+        /// <summary>是否因扫描上限被截断（有过滤条件且设备人数超过上限时为 true）</summary>
+        public bool Truncated { get; set; }
+    }
 }

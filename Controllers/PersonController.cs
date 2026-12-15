@@ -74,6 +74,34 @@ namespace DahuaMachineDocking.WebApi.Controllers
         }
 
         /// <summary>
+        /// 查询设备上的人员列表（分页，同步返回）。
+        ///
+        /// <para>
+        /// 不带过滤条件时走<b>设备侧真分页</b>（<c>DoFindUserInfo</c> 的 <c>nStartNo</c> 直接定位起始序号），
+        /// 只取当前页，翻页深度不影响耗时；总数取设备返回的 <c>nTotalCount</c>。
+        /// </para>
+        /// <para>
+        /// 带 <c>keyword</c> / <c>employeeNos</c> / <c>personType</c> 时按 <c>maxScanCount</c> 扫描后内存过滤
+        /// （大华 SDK 的人员查找不支持按姓名/类型做设备侧条件），命中数受扫描上限约束，
+        /// 是否被截断看返回值里的 <c>truncated</c>。
+        /// </para>
+        /// </summary>
+        /// <param name="request">查询条件（设备标识 DeviceSn 必填，其余可选）</param>
+        [HttpPost("search")]
+        public ApiResponse<PersonListResult> SearchAsync([FromBody] QueryPersonListRequest request)
+        {
+            var machine = ResolveDevice(request.DeviceSn);
+
+            var result = QueryAccessInfo.QueryPersonPage(machine.lLoginID, request);
+
+            string message = result.Truncated
+                ? $"查询成功，但设备人数超过扫描上限：本次只扫描了前 {request.MaxScanCount} 条"
+                : $"查询成功，共 {result.Total} 条";
+
+            return ApiResponse<PersonListResult>.Ok(result, message);
+        }
+
+        /// <summary>
         /// 批量下发人员（异步任务）：入队后返回 taskId，
         /// 用 <c>GET /api/tasks/{taskId}</c> 查看逐条结果（成功/失败明细）。
         /// </summary>

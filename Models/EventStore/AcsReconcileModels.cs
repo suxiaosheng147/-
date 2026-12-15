@@ -18,6 +18,12 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         /// <summary>成功投递进事件的条数。</summary>
         public int Published { get; init; }
 
+        /// <summary>设备返回的报警记录条数。</summary>
+        public int Alarms { get; init; }
+
+        /// <summary>成功投递进事件的报警记录条数。</summary>
+        public int AlarmsPublished { get; init; }
+
         /// <summary>超出单轮上限被截断。</summary>
         public bool Truncated { get; init; }
 
@@ -36,6 +42,12 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
 
         /// <summary>投递进事件的条数。</summary>
         public int Published { get; init; }
+
+        /// <summary>设备返回的报警记录总数。</summary>
+        public int Alarms { get; init; }
+
+        /// <summary>投递进事件的报警记录条数。</summary>
+        public int AlarmsPublished { get; init; }
 
         /// <summary>耗时（毫秒）。</summary>
         public long ElapsedMs { get; init; }
