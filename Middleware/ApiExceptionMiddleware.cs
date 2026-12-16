@@ -1,3 +1,5 @@
+using DahuaMachineDocking.WebApi.Dtos;
+
 namespace DahuaMachineDocking.WebApi.Middleware
 {
     /// <summary>

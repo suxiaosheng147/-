@@ -1,4 +1,5 @@
 using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.WebApi.Services;
 using DahuaMachineDocking.WebApi.Services.EventPipeline;
 using DahuaMachineDocking.WebApi.Services.Queue;
 using System.Globalization;

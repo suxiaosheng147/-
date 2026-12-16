@@ -1,5 +1,6 @@
 using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.WebApi.Services;
 
 namespace DahuaMachineDocking.WebApi.Modules
 {

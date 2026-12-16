@@ -106,7 +106,7 @@ namespace DahuaMachineDocking.WebApi.Services
 
             string url = _settings.RemoteServiceConfigUrl.Trim();
             string configId = _settings.RemoteServiceConfigId ?? string.Empty;
-            string authorizationToken = Common.SetToken(_settings.WebCheckCode1);
+            string authorizationToken = PlatformApiClient.CreateToken(_settings.WebCheckCode1);
 
             LogHelper.Info(
                 $"[远程服务配置上报] 开始：在线设备 {online.Count} 台，接口 {url}，配置 Id {(string.IsNullOrWhiteSpace(configId) ? "(空)" : configId)}");
@@ -144,7 +144,7 @@ namespace DahuaMachineDocking.WebApi.Services
                 try
                 {
                     // 不重试（maxRetryAttempts: 1）：失败下一轮 Cron 自然补偿，避免长尾拖慢整轮
-                    string body = await HttpHelper.PostWithRetryAsync(
+                    string body = await PlatformApiClient.PostAsync(
                         url,
                         payload,
                         authorizationToken,

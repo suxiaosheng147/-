@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using System.Diagnostics;
 using System.Text.Json;

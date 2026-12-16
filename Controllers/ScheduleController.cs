@@ -1,5 +1,6 @@
 using DaHuaMachineDocking.Distribute;
 using DahuaMachineDocking.WebApi.Dtos;
+using DahuaMachineDocking.WebApi.Services;
 using DahuaMachineDocking.WebApi.Services.Builders;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.Dtos;
 using System.Runtime.InteropServices;
 using NetSDKCS;
 

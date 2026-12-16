@@ -1,4 +1,5 @@
 using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.WebApi.Dtos;
 using System.Text.Json;
 
 namespace DahuaMachineDocking.WebApi.Services

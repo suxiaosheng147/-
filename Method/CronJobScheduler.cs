@@ -150,7 +150,6 @@ public class CronJobScheduler : IDisposable
 
     private void Log(string message)
     {
-        // 建议使用 ILogger 或线程安全的日志库
-        Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}");
+        LogHelper.Info(message);
     }
 }

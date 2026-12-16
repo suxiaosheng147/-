@@ -1,4 +1,5 @@
 using DahuaMachineDocking.WebApi.Data.Auth;
+using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Models.Auth;
 using DahuaMachineDocking.WebApi.Options;
 using Microsoft.EntityFrameworkCore;

@@ -152,9 +152,9 @@ namespace DahuaMachineDocking.Customize
                 return;
             }
 
-            string authorizationToken = Common.SetToken(_settings.WebCheckCode1);
+            string authorizationToken = PlatformApiClient.CreateToken(_settings.WebCheckCode1);
             var url = Common.GetUrl(_settings.IsAuthRuleBindMachine, machine.MachineSN, 1);
-            string urlDB = await HttpHelper.GetWithRetryAsync(url, authorizationToken, cancellationToken: cancellationToken);
+            string urlDB = await PlatformApiClient.GetAsync(url, authorizationToken, cancellationToken: cancellationToken);
 
             if (string.IsNullOrWhiteSpace(urlDB))
                 return;

@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Models.EventStore;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.EventPipeline;

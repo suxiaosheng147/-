@@ -35,7 +35,7 @@ public static class CronTabHelper
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Cron解析失败 [{cronExpr}]：{ex.Message}");
+            LogHelper.Warn($"Cron解析失败 [{cronExpr}]：{ex.Message}");
             return null;
         }
     }

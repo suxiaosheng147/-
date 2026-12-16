@@ -1,4 +1,5 @@
 using DahuaMachineDocking.WebApi.Data.Auth;
+using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.Auth;
 using Microsoft.AspNetCore.Authorization;

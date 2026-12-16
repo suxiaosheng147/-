@@ -113,8 +113,8 @@ namespace DahuaMachineDocking.WebApi.Modules
             }
             catch (Exception ex)
             {
-                // 日志系统自身不能用日志报告故障
-                Console.WriteLine($"[LOG] 日志根目录配置无效（{options.Directory}），改用程序目录：{ex.Message}");
+                // 日志系统自身故障：走 LogHelper（启动期先缓存，Configure 后补发）
+                LogHelper.Warn($"[LOG] 日志根目录配置无效（{options.Directory}），改用程序目录：{ex.Message}");
                 return Path.Combine(AppContext.BaseDirectory, "logs");
             }
         }
@@ -128,7 +128,7 @@ namespace DahuaMachineDocking.WebApi.Modules
             catch (Exception ex)
             {
                 // 目录建不出来时 NLog 首次写入会再试一次
-                Console.WriteLine($"[LOG] 日志目录创建失败：{directory}（{ex.Message}）");
+                LogHelper.Warn($"[LOG] 日志目录创建失败：{directory}（{ex.Message}）");
             }
         }
 
@@ -157,11 +157,11 @@ namespace DahuaMachineDocking.WebApi.Modules
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[LOG] NLog 配置解析失败，继续下一个候选项：{candidate}（{ex.Message}）");
+                    LogHelper.Warn($"[LOG] NLog 配置解析失败，继续下一个候选项：{candidate}（{ex.Message}）");
                 }
             }
 
-            Console.WriteLine($"[LOG] 未找到可用的 NLog 配置文件（{fileName}），使用内置默认配置。");
+            LogHelper.Warn($"[LOG] 未找到可用的 NLog 配置文件（{fileName}），使用内置默认配置。");
             return null;
         }
 

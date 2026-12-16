@@ -1,3 +1,5 @@
+using DahuaMachineDocking.WebApi.Data;
+using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;

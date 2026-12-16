@@ -1,3 +1,5 @@
+using DahuaMachineDocking.WebApi.Services;
+
 namespace DahuaMachineDocking.WebApi.Modules
 {
     /// <summary>

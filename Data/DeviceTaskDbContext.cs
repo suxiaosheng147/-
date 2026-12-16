@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.Dtos;
 using Microsoft.EntityFrameworkCore;
 
 namespace DahuaMachineDocking.WebApi.Data

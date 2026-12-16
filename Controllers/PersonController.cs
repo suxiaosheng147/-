@@ -1,5 +1,6 @@
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DahuaMachineDocking.WebApi.Controllers

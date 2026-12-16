@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
 using System.Text.Json;
@@ -184,7 +185,7 @@ namespace DahuaMachineDocking.Customize
                 return (true, null);
             }
 
-            string token = Common.SetToken(_settings.WebCheckCode1 ?? string.Empty);
+            string token = PlatformApiClient.CreateToken(_settings.WebCheckCode1 ?? string.Empty);
 
             try
             {
@@ -228,7 +229,7 @@ namespace DahuaMachineDocking.Customize
             if (successIds.Count > 0)
             {
                 string url = Common.GetReturnUrl(_settings.ReturnDataUrl, deviceSn, string.Join(",", successIds), returnDataType);
-                await HttpHelper.PutWithRetryAsync(url, null, token);
+                await PlatformApiClient.PutAsync(url, null, token);
             }
 
             var failures = new List<returnErrorModel>();
@@ -248,7 +249,7 @@ namespace DahuaMachineDocking.Customize
             if (failures.Count > 0)
             {
                 string url = Common.GetReturnUrl(_settings.ReturnErrorUrl, deviceSn, null, returnDataType);
-                await HttpHelper.PutWithRetryAsync(url, failures, token);
+                await PlatformApiClient.PutAsync(url, failures, token);
             }
 
             return (true, null);
@@ -283,7 +284,7 @@ namespace DahuaMachineDocking.Customize
                 return (true, null);
             }
 
-            await HttpHelper.PutWithRetryAsync(_settings.SyncPersonData, putList, token);
+            await PlatformApiClient.PutAsync(_settings.SyncPersonData, putList, token);
             return (true, null);
         }
 
@@ -314,7 +315,7 @@ namespace DahuaMachineDocking.Customize
                 FailureData = failures,
             };
 
-            await HttpHelper.PutWithRetryAsync(_settings.DoorUpdateDataUrl, report, token);
+            await PlatformApiClient.PutAsync(_settings.DoorUpdateDataUrl, report, token);
             return (true, null);
         }
 
@@ -344,7 +345,7 @@ namespace DahuaMachineDocking.Customize
             }
 
             string url = Common.GetUrl(_settings.SyncDoorData, deviceSn);
-            await HttpHelper.PutWithRetryAsync(url, list, token);
+            await PlatformApiClient.PutAsync(url, list, token);
             return (true, null);
         }
 
@@ -366,7 +367,7 @@ namespace DahuaMachineDocking.Customize
             }
 
             string url = Common.GetUrl(reset ? _settings.UpdateReset : _settings.UpdateLeave, deviceSn);
-            await HttpHelper.PutWithRetryAsync(url, ids, token);
+            await PlatformApiClient.PutAsync(url, ids, token);
             return (true, null);
         }
 
@@ -396,7 +397,7 @@ namespace DahuaMachineDocking.Customize
             }
 
             string url = Common.GetUrl(_settings.AuthRuleUpdateLeaveUrl, deviceSn);
-            await HttpHelper.PutWithRetryAsync(url, list, token);
+            await PlatformApiClient.PutAsync(url, list, token);
             return (true, null);
         }
 

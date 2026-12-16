@@ -9,9 +9,13 @@
     <!-- 支持三种部署方式：Windows 服务 / 计划任务 / IIS。
          IIS 场景走进程外托管，把大华原生 dll 隔离在独立 dotnet 进程里。 -->
     <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
-    <!-- 业务代码移植自 Dahua.Face-DaHuaMachineDocking，沿用其宽松的告警策略；
-         CS15xx 是移植的 SDK 封装里 XML 注释格式问题（开了文档生成后才校验），一并压掉 -->
-    <NoWarn>$(NoWarn);CS1570;CS1571;CS1572;CS1573;CS1574;CS1580;CS1584;CS1587;CS1591;CS0419;CS1998;CS8600;CS8601;CS8602;CS8603;CS8604;CS8605;CS8618;CS8625;CS8632;CS0649;CS0168;CS0219;SYSLIB0022;SYSLIB0023;CA1416</NoWarn>
+    <!-- 告警策略：只保留移植代码/SDK 生成代码无法在业务侧修复的项。
+         - CS15xx / CS0419：移植的 SDK 封装里 XML 注释格式问题（开了文档生成后才校验）
+         - CS86xx：移植的 Model 与 SDK 结构体在 Nullable 启用下的可空性告警（数百处，属独立治理工程）
+         - CS0649/CS0169：SDK 自动生成结构体里未赋值的保留字段
+         - CS1998：移植代码里的 async 无 await；SYSLIB0022/23：旧加密 API；CA1416：Windows-only P/Invoke
+         未使用变量（CS0168/CS0219）已修复，不再豁免。 -->
+    <NoWarn>$(NoWarn);CS1570;CS1571;CS1572;CS1573;CS1574;CS1580;CS1584;CS1587;CS1591;CS0419;CS1998;CS8600;CS8601;CS8602;CS8603;CS8604;CS8605;CS8618;CS8625;CS8632;CS0649;CS0169;SYSLIB0022;SYSLIB0023;CA1416</NoWarn>
     <!-- 生成 XML 文档，Swagger UI 才能显示字段与接口的中文说明 -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <InvariantGlobalization>false</InvariantGlobalization>
@@ -73,9 +77,6 @@
     <Using Include="DaHuaMachineDocking.Distribute" />
     <Using Include="DaHuaMachineDocking.Customize" />
     <Using Include="DahuaMachineDocking.Customize" />
-    <Using Include="DahuaMachineDocking.WebApi.Services" />
-    <Using Include="DahuaMachineDocking.WebApi.Dtos" />
-    <Using Include="DahuaMachineDocking.WebApi.Data" />
     <Using Include="ISUPSDK.NETCore.Model" />
   </ItemGroup>
 

@@ -224,7 +224,7 @@ public class Common
         catch (Exception ex)
         {
             // 在捕获异常时记录错误日志
-            Console.WriteLine($"Error occurred: {ex.Message}");
+            LogHelper.Error($"Error occurred: {ex.Message}");
             // 可以根据需要选择抛出异常或返回特定的错误信息
             return "";
         }
@@ -599,7 +599,6 @@ public class Common
 
             // 转换为北京时间 (UTC+8)
             DateTime beijingTime = utcTime.AddHours(8);
-            Console.WriteLine(beijingTime);
             return beijingTime;
         }
         catch (Exception ex)
@@ -722,7 +721,7 @@ public class Common
         catch (Exception ex)
         {
             //throw new Exception($"获取北京时间失败: {ex.Message}", ex);
-            Console.WriteLine($"获取北京时间失败: {ex}");
+            LogHelper.Error($"获取北京时间失败: {ex}");
             return "";
         }
         finally
@@ -748,7 +747,7 @@ public class Common
         catch (Exception ex)
         {
             // 解析失败时可根据需求返回 false 或抛出异常
-            Console.WriteLine($"XML 解析错误: {ex.Message}");
+            LogHelper.Warn($"XML 解析错误: {ex.Message}");
             return false;
         }
     }

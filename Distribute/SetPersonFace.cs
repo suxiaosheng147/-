@@ -136,7 +136,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-
+                LogHelper.Error($"SetPersonFace 执行失败：{ex.Message}", ex);
                 return (failcode, result);
             }
             finally
@@ -612,7 +612,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-                // 记录异常日志（可选）
+                LogHelper.Error($"图片压缩失败：{ex.Message}", ex);
                 return Array.Empty<byte>();
             }
         }

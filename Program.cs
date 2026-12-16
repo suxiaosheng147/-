@@ -1,5 +1,6 @@
 using DahuaMachineDocking.WebApi.Modules;
 using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.WebApi.Services;
 
 // ---------------------------------------------------------------------------------------------
 // 大华设备对接 Web API

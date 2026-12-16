@@ -10,9 +10,9 @@ namespace DaHuaMachineDocking.Customize
 
         public static async Task SyncDevicesAsync(im_machine machine, Settings settings)
         {
-            string authorizationToken = Common.SetToken(settings.WebCheckCode1);
+            string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
             var url = Common.GetUrl(settings.PutInfoData, machine.MachineSN, 1);
-            string urlDB = await HttpHelper.GetWithRetryAsync(url, authorizationToken);
+            string urlDB = await PlatformApiClient.GetAsync(url, authorizationToken);
             if (!string.IsNullOrWhiteSpace(urlDB))
             {
                 var UpdateSetting = JsonHepler.FromJson<UpdateData<SyncData>>(urlDB);
@@ -107,9 +107,9 @@ namespace DaHuaMachineDocking.Customize
                 #endregion
 
 
-                string authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
                 var url = Common.GetUrl(settings.ReturnInitUrl, machine.MachineSN);
-                string urlDB = await HttpHelper.PutWithRetryAsync(url, null, authorizationToken); // 异步调用 PostUrl
+                string urlDB = await PlatformApiClient.PutAsync(url, null, authorizationToken); // 异步调用 PostUrl
 
 
                 return true;
@@ -133,9 +133,9 @@ namespace DaHuaMachineDocking.Customize
         {
             try
             {
-                string authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
                 var url = Common.GetUrl(settings.AuthRuleLeaveSyncDatasUrl, machine.MachineSN, settings.RecordNumber); //每次下发条数
-                var urlDB = await HttpHelper.GetWithRetryAsync(url, authorizationToken); // 异步调用 PostUrl
+                var urlDB = await PlatformApiClient.GetAsync(url, authorizationToken); // 异步调用 PostUrl
                 if (!string.IsNullOrWhiteSpace(urlDB))
                 {
                     var UpdateSetting = JsonHepler.FromJson<UpdateData<List<LeaveSyncData>>>(urlDB);
@@ -205,9 +205,9 @@ namespace DaHuaMachineDocking.Customize
                    
                     if (setData.Count > 0)
                     {
-                        authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                        authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
                         url = Common.GetUrl(settings.AuthRuleUpdateLeaveUrl, machine.MachineSN); //每次下发条数
-                        urlDB = await HttpHelper.PutWithRetryAsync(url, setData, authorizationToken); // 异步调用 PostUrl
+                        urlDB = await PlatformApiClient.PutAsync(url, setData, authorizationToken); // 异步调用 PostUrl
 
 
                     }
@@ -234,9 +234,9 @@ namespace DaHuaMachineDocking.Customize
         {
             try
             {
-                string authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
                 var url = Common.GetUrl(settings.AuthRuleLeaveResetSyncDatasUrl, machine.MachineSN, settings.RecordNumber); //每次下发条数
-                var urlDB = await HttpHelper.GetWithRetryAsync(url, authorizationToken); // 异步调用 PostUrl
+                var urlDB = await PlatformApiClient.GetAsync(url, authorizationToken); // 异步调用 PostUrl
                 if (!string.IsNullOrWhiteSpace(urlDB))
                 {
                     var UpdateSetting = JsonHepler.FromJson<UpdateData<List<LeaveResetSyncData>>>(urlDB);
@@ -307,9 +307,9 @@ namespace DaHuaMachineDocking.Customize
 
                     if (setData.Count > 0)
                     {
-                        authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                        authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
                         url = Common.GetUrl(settings.AuthRuleUpdateLeaveUrl, machine.MachineSN); //每次下发条数
-                        urlDB = await HttpHelper.PutWithRetryAsync(url, setData, authorizationToken); // 异步调用 PostUrl
+                        urlDB = await PlatformApiClient.PutAsync(url, setData, authorizationToken); // 异步调用 PostUrl
                     }
 
 
@@ -327,9 +327,9 @@ namespace DaHuaMachineDocking.Customize
         {
             try
             {
-                string authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
                 var url = Common.GetUrl(settings.SyncPersonData, machine.MachineSN, settings.RecordNumber); //每次下发条数
-                var urlDB = await HttpHelper.GetWithRetryAsync(url, authorizationToken); // 异步调用 PostUrl
+                var urlDB = await PlatformApiClient.GetAsync(url, authorizationToken); // 异步调用 PostUrl
 
                 if (!string.IsNullOrWhiteSpace(urlDB))
                 {
@@ -400,9 +400,9 @@ namespace DaHuaMachineDocking.Customize
                             if (putSyncPersonDatas != null && putSyncPersonDatas.Count > 0)
                             {
 
-                                authorizationToken = Common.SetToken(settings.WebCheckCode1 ?? "");
+                                authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1 ?? "");
 
-                                await HttpHelper.PutWithRetryAsync(settings.SyncPersonData, putSyncPersonDatas, authorizationToken);
+                                await PlatformApiClient.PutAsync(settings.SyncPersonData, putSyncPersonDatas, authorizationToken);
 
 
                             }
@@ -562,11 +562,11 @@ namespace DaHuaMachineDocking.Customize
 
             try
             {
-                var authorizationToken = Common.SetToken(settings.WebCheckCode1 ?? string.Empty);
+                var authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1 ?? string.Empty);
                 var requestUrl = Common.GetUrl(settings.SyncDoorData, machine.MachineSN, 15);
                 var currentTime = DateTime.Now;
 
-                string doorDataResponse = await HttpHelper.GetWithRetryAsync(requestUrl, authorizationToken);
+                string doorDataResponse = await PlatformApiClient.GetAsync(requestUrl, authorizationToken);
 
                 if (string.IsNullOrWhiteSpace(doorDataResponse))
                 {
@@ -632,9 +632,9 @@ namespace DaHuaMachineDocking.Customize
                 if (syncResultList.Any())
                 {
 
-                    authorizationToken = Common.SetToken(settings.WebCheckCode1 ?? string.Empty);
+                    authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1 ?? string.Empty);
                     requestUrl = Common.GetUrl(settings.SyncDoorData, machine.MachineSN);
-                    await HttpHelper.PutWithRetryAsync(requestUrl, syncResultList, authorizationToken);
+                    await PlatformApiClient.PutAsync(requestUrl, syncResultList, authorizationToken);
                 }
 
             }
@@ -694,8 +694,8 @@ namespace DaHuaMachineDocking.Customize
 
             if (failures.Count > 0)
             {
-                string authorizationToken = Common.SetToken(settings.WebCheckCode1 ?? string.Empty);
-                await HttpHelper.PutWithRetryAsync(settings.SyncPersonData, failures, authorizationToken);
+                string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1 ?? string.Empty);
+                await PlatformApiClient.PutAsync(settings.SyncPersonData, failures, authorizationToken);
             }
         }
 
@@ -732,9 +732,9 @@ namespace DaHuaMachineDocking.Customize
 
             if (syncResultList.Count > 0)
             {
-                var authorizationToken = Common.SetToken(settings.WebCheckCode1 ?? string.Empty);
+                var authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1 ?? string.Empty);
                 var requestUrl = Common.GetUrl(settings.SyncDoorData, machine.MachineSN);
-                await HttpHelper.PutWithRetryAsync(requestUrl, syncResultList, authorizationToken);
+                await PlatformApiClient.PutAsync(requestUrl, syncResultList, authorizationToken);
             }
         }
 
@@ -1100,9 +1100,9 @@ namespace DaHuaMachineDocking.Customize
         {
             try
             {
-                string authorizationToken = Common.SetToken(settings.WebCheckCode1);
+                string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
                 var url = Common.GetUrl(settings.SyncAcsEventUrl, machine.MachineSN);
-                var urlDB = await HttpHelper.GetWithRetryAsync(url, authorizationToken);
+                var urlDB = await PlatformApiClient.GetAsync(url, authorizationToken);
 
                 if (!string.IsNullOrWhiteSpace(urlDB))
                 {
@@ -1143,8 +1143,8 @@ namespace DaHuaMachineDocking.Customize
                             Id = syncAcsEventResult.Id,
                         };
 
-                        authorizationToken = Common.SetToken(settings.WebCheckCode1);
-                        string q = await HttpHelper.PutWithRetryAsync(settings.SyncAcsEventUrl, s, authorizationToken);
+                        authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
+                        string q = await PlatformApiClient.PutAsync(settings.SyncAcsEventUrl, s, authorizationToken);
                         LogHelper.Error(q);
 
                     }

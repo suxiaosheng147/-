@@ -67,7 +67,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-
+                LogHelper.Error($"SetPersonInfo 执行失败：{ex.Message}", ex);
                 return (result, failMsg);
             }
         }
@@ -244,7 +244,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-
+                LogHelper.Error($"SetPersonInfo 执行失败：{ex.Message}", ex);
                 return (result, failMsg);
             }
         }
@@ -346,7 +346,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
-
+                LogHelper.Error($"SetPersonInfo 执行失败：{ex.Message}", ex);
                 return (result, failMsg);
             }
         }
@@ -599,6 +599,7 @@ namespace DaHuaMachineDocking.Distribute
             }
             catch (Exception ex)
             {
+                LogHelper.Error($"SetPersonInfo 失败：{ex.Message}", ex);
                 //throw new Exception(ex.Message);
                 return false;
             }

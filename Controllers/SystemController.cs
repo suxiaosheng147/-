@@ -1,6 +1,7 @@
 using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.WebApi.Services;
 using DahuaMachineDocking.WebApi.Services.EventPipeline;
 using DahuaMachineDocking.WebApi.Services.Queue;
 using Microsoft.AspNetCore.Mvc;

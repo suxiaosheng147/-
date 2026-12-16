@@ -78,8 +78,9 @@ namespace DaHuaMachineDocking.Distribute
 
                 return bRet;
             }
-            catch (Exception ex) {
-
+            catch (Exception ex)
+            {
+                LogHelper.Error($"SetDoor 读取时间模板失败：{ex.Message}", ex);
                 return true;
             }
             
