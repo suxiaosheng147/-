@@ -42,7 +42,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
             var result = new DeviceListModel
             {
                 Items = _devices.Snapshot()
-                    .Where(machine => !onlineOnly || machine.lLoginID != IntPtr.Zero)
+                    .Where(machine => !onlineOnly || _devices.IsOnline(machine.MachineSN))
                     .Select(ToItem)
                     .ToList(),
             };
@@ -161,12 +161,12 @@ namespace DahuaMachineDocking.WebApi.Controllers
             };
         }
 
-        private static DeviceItemModel ToItem(im_machine machine) => new()
+        private DeviceItemModel ToItem(im_machine machine) => new()
         {
             DeviceSn = machine.MachineSN,
             Ip = machine.Ip,
             Port = machine.Port,
-            Online = machine.lLoginID != IntPtr.Zero,
+            Online = _devices.IsOnline(machine.MachineSN),
             LinkTime = machine.LinkTime,
             AdminId = machine.adminId,
             AdminName = machine.adminName,

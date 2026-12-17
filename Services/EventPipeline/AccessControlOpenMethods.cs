@@ -73,6 +73,42 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             [25] = "指纹+人脸",
             [26] = "卡+人脸",
             [27] = "人脸或密码",
+            [28] = "指纹或密码",
+            [29] = "指纹或人脸",
+            [30] = "刷卡或人脸",
+            [31] = "刷卡或指纹",
+            [32] = "指纹+人脸+密码",
+            [33] = "刷卡+人脸+密码",
+            [34] = "刷卡+指纹+密码",
+            [35] = "卡+密码+人脸",
+            [36] = "指纹或人脸或密码",
+            [37] = "卡或人脸或密码",
+            [38] = "卡或指纹或人脸",
+            [39] = "卡+指纹+人脸+密码",
+            [40] = "卡或指纹或人脸或密码",
+            [41] = "（证+人证比对）或刷卡或人脸",
+            [42] = "人证比对或刷卡或人脸",
+            [43] = "DTMF开锁",
+            [44] = "远程二维码开门",
+            [45] = "远程人脸开门",
+            [46] = "人证比对开门",
+            [47] = "临时密码开门",
+            [48] = "健康码开门",
+            [49] = "虹膜开锁",
+            [50] = "虹膜+密码",
+            [51] = "人脸+虹膜",
+            [52] = "卡+虹膜",
+            [53] = "虹膜或密码",
+            [54] = "人脸或虹膜",
+            [55] = "卡或虹膜",
+            [56] = "人脸+虹膜+密码",
+            [57] = "卡+人脸+虹膜",
+            [58] = "卡+虹膜+密码",
+            [59] = "人脸或虹膜或密码",
+            [60] = "卡或人脸或虹膜",
+            [61] = "卡或虹膜或密码",
+            [62] = "卡+人脸+虹膜+密码",
+            [63] = "卡或人脸或虹膜或密码",
         };
 
         /// <summary>取开门方式中文名；未知码返回带码值的说明，<c>0</c> 表示设备未上报</summary>
@@ -83,22 +119,26 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                     ? text
                     : $"未知开门方式 0x{openMethod:X2}";
 
-        /// <summary>归并成大类（含人脸的组合方式按人脸优先）</summary>
+        /// <summary>归并成大类（含人脸的组合方式按人脸优先，码值取自 EM_ACCESS_DOOROPEN_METHOD）</summary>
         public static AccessControlMethodKind Classify(int openMethod) => openMethod switch
         {
-            // 人脸：纯人脸、人证、以及任何包含人脸的组合
-            16 or 18 or 19 or 23 or 25 or 26 or 27 => AccessControlMethodKind.Face,
+            // 人脸：纯人脸、人证、以及任何含人脸的组合（含"或人脸"）
+            16 or 18 or 19 or 23 or 25 or 26 or 27 or 29 or 30 or 32 or 33 or 35 or
+            36 or 37 or 38 or 39 or 40 or 41 or 42 or 45 or 51 or 54 or 56 or 57 or
+            59 or 60 or 62 or 63 => AccessControlMethodKind.Face,
 
-            // 刷卡：纯卡、先卡、卡+指纹
-            2 or 3 or 11 => AccessControlMethodKind.Card,
+            // 刷卡：纯卡、先卡、卡+指纹、卡+密码的人脸之外组合
+            2 or 3 or 11 or 31 => AccessControlMethodKind.Card,
 
-            // 密码：纯密码、先密码、密码组合、胁迫密码、自定义密码、用户ID+密码
-            1 or 4 or 8 or 9 or 10 or 14 or 21 or 22 or 24 => AccessControlMethodKind.Password,
+            // 密码：纯密码、先密码、密码组合、胁迫密码、自定义密码、用户ID+密码、临时密码、虹膜或密码
+            1 or 4 or 8 or 9 or 10 or 14 or 21 or 22 or 24 or 28 or 47 or 53 or 61 => AccessControlMethodKind.Password,
 
-            7 => AccessControlMethodKind.Fingerprint,
-            15 => AccessControlMethodKind.QrCode,
-            5 => AccessControlMethodKind.Remote,
+            // 指纹 / 二维码 / 远程 / 按钮 / 虹膜单独开门
+            7 or 24 or 32 => AccessControlMethodKind.Fingerprint,
+            15 or 44 => AccessControlMethodKind.QrCode,
+            5 or 43 => AccessControlMethodKind.Remote,
             6 => AccessControlMethodKind.Button,
+            49 or 50 or 52 or 55 or 58 => AccessControlMethodKind.Other,
             _ => AccessControlMethodKind.Other,
         };
 

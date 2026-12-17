@@ -37,8 +37,8 @@ namespace DahuaMachineDocking.WebApi.Modules
             services.AddSingleton<DeviceOpsStats>();
             services.AddSingleton<DeviceCapabilities>();
             services.AddSingleton(sp => new DeviceSessionRegistry(
-                deviceSn => sp.GetRequiredService<DeviceManager>().TryGet(deviceSn, out var machine)
-                    ? machine.lLoginID
+                deviceSn => sp.GetRequiredService<DeviceManager>().TryGetLoginId(deviceSn, out var loginId)
+                    ? loginId
                     : IntPtr.Zero,
                 deviceSn => sp.GetRequiredService<DeviceManager>().GetDeviceToken(deviceSn),
                 sp.GetRequiredService<DeviceOpsStats>(),

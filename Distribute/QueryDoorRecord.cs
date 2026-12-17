@@ -1,5 +1,6 @@
 using DaHuaMachineDocking.Model;
 using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.WebApi.Services.EventPipeline;
 using ISUPSDK.NETCore.Model;
 using NetSDKCS;
 using System.Runtime.InteropServices;
@@ -91,6 +92,21 @@ namespace DaHuaMachineDocking.Distribute
         /// <summary>结构体里的设备序列号（<c>szSN</c>）</summary>
         public string StructDeviceSn { get; set; } = string.Empty;
 
+        /// <summary>平台落盘的抓拍图本地路径（无图为 null）</summary>
+        public string? PicturePath { get; set; }
+
+        /// <summary>图片外链（设备图片服务器地址 + 相对路径）</summary>
+        public string? PictureUrl { get; set; }
+
+        /// <summary>人员类型（1/2/3，由 UserID 前缀 10/20/30 解析；其它为 0）</summary>
+        public int UserType { get; set; }
+
+        /// <summary>人员编号（UserID 去掉 10/20/30 前缀）</summary>
+        public string EmployeeNo { get; set; } = string.Empty;
+
+        /// <summary>换算到现场时区后的事件时间（供去重键与 eventId 使用）</summary>
+        public DateTime? EventTime { get; set; }
+
         /// <summary>从 SDK 结构体提取快照（<paramref name="deviceSn"/> 为解析出的设备 SN）</summary>
         public static DoorRecordRawInfo From(NET_RECORDSET_ACCESS_CTL_CARDREC info, string deviceSn)
         {
@@ -137,15 +153,80 @@ namespace DaHuaMachineDocking.Distribute
                 StructDeviceSn = info.szSN ?? string.Empty,
             };
         }
+
+        /// <summary>设备侧事件时间文本（本地墙钟，yyyy-MM-dd HH:mm:ss），供 FromEvents 解析</summary>
+        public string EventTimeText => EventTime?.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+        /// <summary>
+        /// 组装平台上报报文（<see cref="Events"/>）。
+        /// <para>
+        /// 原先由 <c>NextDoorRecord</c> 在取数时组装，现下沉到消费端按需调用：
+        /// 考勤查询 / 平台同步仍走这套报文，格式保持不变。
+        /// </para>
+        /// </summary>
+        public Events BuildEvents(string deviceSn) => new()
+        {
+            eventId = $"{deviceSn}_{UserType}_{EmployeeNo}_{EventTimeText}",
+            data = new ExtData
+            {
+                ExtEventCardNo = CardNo,
+                ExtEventPersonNo = EmployeeNo,
+                ExtEventPicture = PicturePath,
+                ExtEventPictureURL = PictureUrl,
+                Time = EventTimeText,
+                UserType = UserType,
+                ExtEventResult = Status,
+                ExtEventErrorCode = ErrorCode == 0 ? null : ErrorCode,
+                ExtEventErrorMessage = ErrorCode == 0 ? null : AccessControlErrorCodes.Describe(ErrorCode),
+                ExtEventOpenMethod = OpenMethod == 0 ? null : OpenMethod,
+                ExtEventOpenMethodName = AccessControlOpenMethods.Describe(OpenMethod)
+            },
+            srcParentIndex = deviceSn,
+            srcType = "大华人脸机",
+            srcName = deviceSn,
+            eventType = string.IsNullOrWhiteSpace(PicturePath) ? "198914" : "196893",
+        };
+
+        /// <summary>
+        /// 转成实时回调同型的原始快照（<see cref="SnapEventRawInfo"/>）。
+        /// <para>
+        /// 对账与 OnAnalyzerData 共用 <c>AcsEventEnvelope.FromEvents</c> 构造入库实体，
+        /// 那条映射的大华字段全部取自 <see cref="SnapEventRawInfo"/>；这里把设备查询记录
+        /// 对应过去，使对账入库的通道号 / 卡类型 / 开门方式 / 错误码等字段与实时回调一致。
+        /// 设备查询记录没有的结构体字段（PTS / 图片序号 / 人脸分值等）留默认 0。
+        /// </para>
+        /// </summary>
+        public SnapEventRawInfo ToSnapRaw() => new()
+        {
+            DeviceId = DeviceSn,
+            ChannelId = DoorNo,
+            Status = Status,
+            EventType = Direction,
+            CardType = CardType,
+            OpenMethod = OpenMethod,
+            CardNo = CardNo,
+            UserId = UserId,
+            ReaderId = ReaderId,
+            SnapUrl = string.IsNullOrWhiteSpace(PictureUrl) ? SnapFtpUrl : PictureUrl,
+            ErrorCode = ErrorCode,
+            AttendanceState = AttendanceState,
+            DeviceEventId = RecNo,
+            // 设备查询记录的时间已是本地墙钟文本；ParseUtcClock 按 UTC 解析，
+            // UtcTime 留空避免把本地时间误当 UTC，LocalTime 用记录里的本地时间供阅读
+            UtcTime = string.Empty,
+            LocalTime = LocalTime,
+            ClassNumber = ClassNumber,
+            PhoneNumber = PhoneNumber,
+            CardName = CardName,
+            CitizenIdNo = CitizenIdNo,
+            StructDeviceSn = StructDeviceSn,
+        };
     }
 
-    /// <summary>对账通道的一条门禁记录：组装好的 <c>Events</c> + 设备原始记录快照</summary>
+    /// <summary>对账通道的一条门禁记录：只携带设备原始记录快照，组装由消费端按需进行</summary>
     public sealed class DoorRecordItem
     {
-        /// <summary>组装好的平台事件报文</summary>
-        public Events Events { get; set; } = new();
-
-        /// <summary>设备原始记录快照（写进事件库 <c>Payload</c>）</summary>
+        /// <summary>设备原始记录快照（消费端据此构造入库信封 / 平台上报报文）</summary>
         public DoorRecordRawInfo Raw { get; set; } = new();
     }
 
@@ -167,18 +248,21 @@ namespace DaHuaMachineDocking.Distribute
                 IntPtr m_FindDoorRecordID = IntPtr.Zero;
 
 
+                // NET_TIME 查询条件直接下发北京时间：实测该设备按北京时间匹配 NET_TIME 查询条件，
+                // 做 ToDevice(-8) 反而查不到。设备返回的 stuTime 是 UTC，读记录时再 ToLocal(+8) 转北京时间。
+                LogHelper.Info($"门禁记录查询条件：start={startTime:yyyy-MM-dd HH:mm:ss}  end={endTime:yyyy-MM-dd HH:mm:ss}（北京时间，原样下发）");
                 NET_FIND_RECORD_ACCESSCTLCARDREC_CONDITION_EX condition = new()
                 {
                     dwSize = (uint)Marshal.SizeOf(typeof(NET_FIND_RECORD_ACCESSCTLCARDREC_CONDITION_EX)),
                     bTimeEnable = true,
-
-                    stStartTime = NET_TIME.FromDateTime(startTime/*.AddHours(-8)*/),
-                    stEndTime = NET_TIME.FromDateTime(endTime/*.AddHours(8)*/)
+                    stStartTime = NET_TIME.FromDateTime(startTime),
+                    stEndTime = NET_TIME.FromDateTime(endTime)
                 };
 
                 object obj = condition;
 
                 bool ret = NETClient.FindRecord(m_LoginID, EM_NET_RECORD_TYPE.ACCESSCTLCARDREC_EX, obj, typeof(NET_FIND_RECORD_ACCESSCTLCARDREC_CONDITION_EX), ref m_FindDoorRecordID, 10000);
+                LogHelper.Info($"门禁记录查询 FindRecord：ret={ret}，句柄={m_FindDoorRecordID}");
 
                 return m_FindDoorRecordID;
             }
@@ -193,7 +277,12 @@ namespace DaHuaMachineDocking.Distribute
 
 
 
-        private static List<DoorRecordItem> NextDoorRecord(IntPtr m_FindDoorRecordID, IntPtr m_LoginID, string photoPath, string url)
+        /// <summary>
+        /// 纯取数：分页拉取设备门禁刷卡记录，只做「下载图片 + 保存原始快照」，
+        /// <b>不再组装平台报文 Events</b>，也不从 UserID 反查设备 SN（由调用方传入）。
+        /// 报文由消费端按需组装（对账走信封、考勤/同步走 BuildEvents）。
+        /// </summary>
+        private static List<DoorRecordItem> NextDoorRecord(IntPtr m_FindDoorRecordID, IntPtr m_LoginID, string deviceSn, string photoPath, string url)
         {
             List<DoorRecordItem> outData = [];
             try
@@ -202,8 +291,6 @@ namespace DaHuaMachineDocking.Distribute
                 int retNum = 0;
 
                 string datePath = DateTime.Today.ToString("yyyyMMdd");
-                string ExtEventPicture = string.Empty;
-                string fileNameWithoutExt = string.Empty;
 
                 while (true)
                 {
@@ -230,93 +317,61 @@ namespace DaHuaMachineDocking.Distribute
                     for (int index = 0; index < retNum && index < ls.Count; index++)
                     {
                         NET_RECORDSET_ACCESS_CTL_CARDREC info = (NET_RECORDSET_ACCESS_CTL_CARDREC)ls[index];
-                        if (info.bStatus)
+                        // 不再按 bStatus 过滤：成功/失败记录都处理入库。
+                        // 设备 SN 由调用方传入，不再从 szUserID 的 "-设备SN" 后缀反查；
+                        // UserID 不符合 10/20/30 前缀的人员照常入库（UserType=0 / EmployeeNo 缺省），
+                        // 不因脏 UserID 丢记录（对账最怕的正是"静默漏数据"）。
+
+                        DateTime? shuaTime = null;
+                        try
                         {
-                            // 设备侧 UserID 约定是 {10|20|30}{personId}-{设备SN}；
-                            // 人工在设备上加的人员、其它渠道下发的人员可能不符合该格式。
-                            // 跳过并记日志，而不是让 Split 越界抛异常——
-                            // 一条脏数据不该中断整轮对账（对账最怕的正是"静默漏数据"）。
-                            string[] snArr = (info.szUserID ?? string.Empty).Split('-');
+                            shuaTime = DeviceTime.ToLocal(info.stuTime.ToDateTime());
+                        }
+                        catch (Exception)
+                        {
+                        }
 
-                            if (snArr.Length < 2 || string.IsNullOrWhiteSpace(snArr[0]) || string.IsNullOrWhiteSpace(snArr[1]))
+                        if (!shuaTime.HasValue)
+                        {
+                            continue;
+                        }
+
+                        // 下载抓拍图（图片失败不丢记录，消费端按无图处理）
+                        string picturePath = string.Empty;
+                        string? pictureUrl = null;
+                        try
+                        {
+                            string photoDir = Path.Combine(photoPath, deviceSn, datePath);
+                            var pic = DownloadPhoto(m_LoginID, info.szSnapFtpUrl, photoDir);
+                            if (!string.IsNullOrWhiteSpace(pic.localFilePath))
                             {
-                                LogHelper.Info($"跳过一条 UserID 不符合约定格式的门禁记录：{info.szUserID}");
-                                continue;
-                            }
-
-                            // 原始报文快照必须在 szUserID 被就地截断前取：
-                            // 设备侧原文含 "-设备SN" 后缀，那是判断该记录归属设备的唯一线索
-                            DoorRecordRawInfo raw = DoorRecordRawInfo.From(info, snArr[1]);
-
-                            info.szUserID = snArr[0];
-                            var sn = snArr[1];
-                            DateTime? shuaTime = null;
-                            try
-                            {
-                                shuaTime = DeviceTime.ToLocal(info.stuTime.ToDateTime());
-                            }
-                            catch (Exception)
-                            {
-                            }
-
-                            if (shuaTime.HasValue)
-                            {
-                                
-                                string photoPath1 = Path.Combine(photoPath, sn, datePath);
-                                var path = DownloadPhoto(m_LoginID, info.szSnapFtpUrl, photoPath1);
-
-                                ExtEventPicture = path.localFilePath;
-                                fileNameWithoutExt = path.fileNameWithoutExt;
-                                string eventId = string.Empty;
-                                string userid = string.Empty;
-                                int UserType = 0;
-                                string eventType = info.emMethod.ToString();
-
-                                if (!string.IsNullOrEmpty(info.szUserID))
-                                {
-                                    if (info.szUserID.StartsWith("10"))
-                                    {
-                                        userid = info.szUserID.Substring(2);
-                                        UserType = 1;
-                                    }
-                                    else if (info.szUserID.StartsWith("20"))
-                                    {
-                                        userid = info.szUserID.Substring(2);
-                                        UserType = 2;
-                                    }
-                                    else if (info.szUserID.StartsWith("30"))
-                                    {
-                                        userid = info.szUserID.Substring(2);
-                                        UserType = 3;
-                                    }
-                                }
-                                 eventId = $"{sn}_{UserType}_{userid}_{shuaTime:yyyyMMddHHmmss}";
-
-                                
-                                string relativePath = Common.RemoveDriveLetter(ExtEventPicture);
-                                string url1 = url + relativePath.Replace(Path.DirectorySeparatorChar, '/');
-
-                                Events events = new()
-                                {
-                                    eventId = eventId,
-                                    data = new ExtData()
-                                    {
-                                        ExtEventCardNo = info.szCardNo,
-                                        ExtEventPersonNo = userid,
-                                        ExtEventPicture = ExtEventPicture,
-                                        ExtEventPictureURL = url1,
-                                        Time = shuaTime.Value.ToString("yyyy-MM-dd HH:mm:ss"),
-                                        UserType = UserType
-                                    },
-                                    srcParentIndex = sn,
-                                    srcType = "大华人脸机",
-                                    srcName = sn,
-                                    eventType = string.IsNullOrWhiteSpace(ExtEventPicture) ? "198914" : "196893",
-                                };
-
-                                outData.Add(new DoorRecordItem { Events = events, Raw = raw });
+                                picturePath = pic.localFilePath;
+                                string relative = Common.RemoveDriveLetter(pic.localFilePath);
+                                pictureUrl = url + relative.Replace(Path.DirectorySeparatorChar, '/');
                             }
                         }
+                        catch (Exception ex)
+                        {
+                            LogHelper.Warn($"门禁记录抓拍图下载失败（设备 {deviceSn}，记录 {info.nRecNo}）：{ex.Message}");
+                        }
+
+                        // 设备 SN 用调用方传入的值；原始快照保留设备侧 UserID 原文
+                        DoorRecordRawInfo raw = DoorRecordRawInfo.From(info, deviceSn);
+                        raw.EventTime = shuaTime;
+                        raw.PicturePath = string.IsNullOrWhiteSpace(picturePath) ? null : picturePath;
+                        raw.PictureUrl = pictureUrl;
+
+                        // 人员类型 / 编号解析（与实时回调同规则：UserID 前缀 10/20/30 → 1/2/3，
+                        // 编号按 int 解析去掉前导零，保证去重键 / eventId 与实时回调一致）。
+                        // UserID 可能仍带 "-设备SN" 后缀，取 '-' 前部分解析。
+                        string uid = (info.szUserID ?? string.Empty).Split('-')[0];
+                        int userId = 0;
+                        if (uid.StartsWith("10")) { raw.UserType = 1; int.TryParse(uid[2..], out userId); }
+                        else if (uid.StartsWith("20")) { raw.UserType = 2; int.TryParse(uid[2..], out userId); }
+                        else if (uid.StartsWith("30")) { raw.UserType = 3; int.TryParse(uid[2..], out userId); }
+                        raw.EmployeeNo = userId.ToString();
+
+                        outData.Add(new DoorRecordItem { Raw = raw });
                     }
 
                     if (retNum <= 0)
@@ -345,18 +400,19 @@ namespace DaHuaMachineDocking.Distribute
         /// 查询门禁记录（只取平台事件报文，调用方不关心设备原始记录时用这个）
         /// </summary>
         /// <param name="m_LoginID"></param>
+        /// <param name="deviceSn">设备 SN（由调用方传入，不再从 UserID 反查）</param>
         /// <param name="startTime"></param>
         /// <param name="endTime"></param>
         /// <returns></returns>
-        public static List<Events> Query(IntPtr m_LoginID, DateTime startTime, DateTime endTime,string photoPath,string url)
-            => QueryWithRaw(m_LoginID, startTime, endTime, photoPath, url)
-                .Select(item => item.Events)
+        public static List<Events> Query(IntPtr m_LoginID, string deviceSn, DateTime startTime, DateTime endTime,string photoPath,string url)
+            => QueryWithRaw(m_LoginID, deviceSn, startTime, endTime, photoPath, url)
+                .Select(item => item.Raw.BuildEvents(item.Raw.DeviceSn))
                 .ToList();
 
         /// <summary>
         /// 查询门禁记录（同时返回设备原始记录快照：事件对账用它写事件库的 <c>Payload</c> 原始报文）
         /// </summary>
-        public static List<DoorRecordItem> QueryWithRaw(IntPtr m_LoginID, DateTime startTime, DateTime endTime,string photoPath,string url)
+        public static List<DoorRecordItem> QueryWithRaw(IntPtr m_LoginID, string deviceSn, DateTime startTime, DateTime endTime,string photoPath,string url)
         {
             SdkGuard.ThrowIfInvalid(m_LoginID, "QueryDoorRecord");
 
@@ -385,7 +441,7 @@ namespace DaHuaMachineDocking.Distribute
                 if (nCount <= 0)
                     return [];
 
-                return NextDoorRecord(m_FindDoorRecordID, m_LoginID, photoPath, url);
+                return NextDoorRecord(m_FindDoorRecordID, m_LoginID, deviceSn, photoPath, url);
             }
             catch (Exception ex)
             {

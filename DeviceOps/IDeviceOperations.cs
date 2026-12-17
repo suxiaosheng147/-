@@ -120,5 +120,75 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
             im_machine machine, Person person, string userId, CancellationToken ct = default);
 
         #endregion
+
+        #region 查询 / 读取操作
+
+        /// <summary>读取门禁配置（门数量、名称等）。</summary>
+        Task<DeviceResult<bool>> GetDoorConfigAsync(
+            im_machine machine, CancellationToken ct = default);
+
+        /// <summary>读取周计划模板。</summary>
+        Task<DeviceResult<WeekScheduleModel>> GetWeekScheduleAsync(
+            im_machine machine, int index, CancellationToken ct = default);
+
+        /// <summary>读取假日组 + 假日计划。</summary>
+        Task<DeviceResult<HolidayConfigModel>> GetHolidayAsync(
+            im_machine machine, int groupIndex, int planIndex, CancellationToken ct = default);
+
+        /// <summary>查询单个人员详情。</summary>
+        Task<DeviceResult<PersonInfoModel>> QueryPersonAsync(
+            im_machine machine, string szUserId, string personType, int personId, CancellationToken ct = default);
+
+        /// <summary>查询人员列表（分页）。</summary>
+        Task<DeviceResult<PersonListResult>> QueryPersonPageAsync(
+            im_machine machine, QueryPersonListRequest request, CancellationToken ct = default);
+
+        /// <summary>查询单张卡。</summary>
+        Task<DeviceResult<CardInfoModel>> QueryCardAsync(
+            im_machine machine, string platformCardNo, CancellationToken ct = default);
+
+        /// <summary>查询卡列表。</summary>
+        Task<DeviceResult<List<CardInfoModel>>> QueryCardListAsync(
+            im_machine machine, int take, CancellationToken ct = default);
+
+        /// <summary>查询人脸是否存在。</summary>
+        Task<DeviceResult<FaceInfoModel>> QueryFaceAsync(
+            im_machine machine, string szUserId, CancellationToken ct = default);
+
+        /// <summary>下载人脸照片。</summary>
+        Task<DeviceResult<FacePhotoModel>> QueryFacePhotoAsync(
+            im_machine machine, string szUserId, string personType, int personId, CancellationToken ct = default);
+
+        /// <summary>查询门禁考勤记录（Events 口径，含抓拍图落盘）。</summary>
+        Task<DeviceResult<List<Events>>> QueryDoorRecordsAsync(
+            im_machine machine, DateTime startTime, DateTime endTime, CancellationToken ct = default);
+
+        /// <summary>查询门禁记录（原始结构口径，含 Raw 字段，对账用）。</summary>
+        Task<DeviceResult<List<DoorRecordItem>>> QueryDoorRecordsRawAsync(
+            im_machine machine, DateTime startTime, DateTime endTime, CancellationToken ct = default);
+
+        /// <summary>查询报警记录（对账用）。</summary>
+        Task<DeviceResult<List<AlarmRecordInfo>>> QueryAlarmRecordsAsync(
+            im_machine machine, DateTime startTime, DateTime endTime, CancellationToken ct = default);
+
+        /// <summary>
+        /// 设备探活（主动查询设备时间，开销最小的 SDK 调用之一）。
+        /// 不受会话降级短路影响，由调用方（看门狗）根据结果决定是否恢复/降级。
+        /// </summary>
+        Task<DeviceResult> ProbeAsync(im_machine machine, CancellationToken ct = default);
+
+        #endregion
+
+        #region 带明细的门禁写操作（认证规则同步专用）
+
+        /// <summary>设置门禁时间段，回传结构化明细（认证规则回执需要）。</summary>
+        Task<DeviceResult<DoorIssueDetail>> SetDoorTimeWithDetailAsync(
+            im_machine machine, DoorData data, CancellationToken ct = default);
+
+        /// <summary>下发假日组 + 假日计划，回传结构化明细（认证规则回执需要）。</summary>
+        Task<DeviceResult<List<HolidayIssueDetail>>> SetDoorHolidayWithDetailAsync(
+            im_machine machine, List<HolidayGroupData> groups, int doorNo, CancellationToken ct = default);
+
+        #endregion
     }
 }

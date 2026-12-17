@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS "AcsEvents" (
     "AttendanceState"   INTEGER NOT NULL,
 
     -- 平台运营字段
+    "Major"             INTEGER NOT NULL DEFAULT 0,  -- 事件主类型（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件）
+    "Minor"             INTEGER NOT NULL DEFAULT 0,  -- 事件次类型（含义由 Major 决定）
     "EventSerialNo"     TEXT    NULL,
     "EventType"         TEXT    NULL,
     "PayloadFormat"     TEXT    NOT NULL,
@@ -66,3 +68,11 @@ CREATE INDEX        IF NOT EXISTS "IX_AcsEvents_Status"           ON "AcsEvents"
 CREATE INDEX        IF NOT EXISTS "IX_AcsEvents_UserId"           ON "AcsEvents" ("UserId");
 CREATE INDEX        IF NOT EXISTS "IX_AcsEvents_CardNo"           ON "AcsEvents" ("CardNo");
 CREATE INDEX        IF NOT EXISTS "IX_AcsEvents_ErrorCode"        ON "AcsEvents" ("ErrorCode");
+CREATE INDEX        IF NOT EXISTS "IX_AcsEvents_Major_Minor"      ON "AcsEvents" ("Major", "Minor");
+
+-- =====================================================================================
+-- 旧库升级（仅当表已存在、且缺少 Major/Minor 两列时执行；新库/已重建的表请跳过本节）：
+--   ALTER TABLE "AcsEvents" ADD COLUMN "Major" INTEGER NOT NULL DEFAULT 0;
+--   ALTER TABLE "AcsEvents" ADD COLUMN "Minor" INTEGER NOT NULL DEFAULT 0;
+--   CREATE INDEX IF NOT EXISTS "IX_AcsEvents_Major_Minor" ON "AcsEvents" ("Major", "Minor");
+-- =====================================================================================

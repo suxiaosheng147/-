@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>NetSDKCS</RootNamespace>
+    <AssemblyName>NetSDKCS</AssemblyName>
+    <!-- 大华 NetSDKCS 的结构体保留字节按指针宽度裁剪（NetSDKStruct.cs 里的 #if WINDOWS_X64 || LINUX_X64 分支）。
+         必须定义 WINDOWS_X64：dhnetsdk.dll 是 x64，而默认分支是 32 位布局，
+         会让 NET_ACCESS_USER_INFO 等结构多出 8 字节（6848 vs 6840）。
+         按 Marshal.SizeOf 步进解析 DoFindUserInfo 返回的人员数组时字段会错位。 -->
+    <DefineConstants>$(DefineConstants);WINDOWS_X64</DefineConstants>
+    <!-- 告警策略：只保留移植代码/SDK 生成代码无法在业务侧修复的项。
+         - CS15xx / CS0419：SDK 封装里 XML 注释格式问题
+         - CS86xx：SDK 结构体在 Nullable 启用下的可空性告警（数百处）
+         - CS0649/CS0169：SDK 自动生成结构体里未赋值的保留字段
+         - CS1998：async 无 await；SYSLIB0022/23：旧加密 API；CA1416：Windows-only P/Invoke -->
+    <NoWarn>$(NoWarn);CS1570;CS1571;CS1572;CS1573;CS1574;CS1580;CS1584;CS1587;CS1591;CS0419;CS1998;CS8600;CS8601;CS8602;CS8603;CS8604;CS8605;CS8618;CS8625;CS8632;CS0649;CS0169;SYSLIB0022;SYSLIB0023;CA1416</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -1,4 +1,4 @@
-using DaHuaMachineDocking.Distribute;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Services;
 using DahuaMachineDocking.WebApi.Services.Builders;
@@ -18,16 +18,22 @@ namespace DahuaMachineDocking.WebApi.Controllers
     [Route("api/access-control/plan-templates")]
     public sealed class ScheduleController : DeviceApiControllerBase
     {
-        public ScheduleController(DeviceManager devices, Settings settings, DeviceTaskQueue tasks)
-            : base(devices, settings, tasks) { }
+        private readonly IDeviceOperations _operations;
+
+        public ScheduleController(DeviceManager devices, Settings settings, DeviceTaskQueue tasks, IDeviceOperations operations)
+            : base(devices, settings, tasks)
+        {
+            _operations = operations;
+        }
 
         /// <summary>读取周计划（门禁时间计划模板）。</summary>
         /// <param name="deviceSn">设备标识（设备 SN / 平台机器编号）。</param>
         /// <param name="index">计划下标，0 表示第 1 个计划模板。</param>
         [HttpGet("week")]
-        public ApiResponse<WeekScheduleModel> GetWeek(
+        public async Task<ApiResponse<WeekScheduleModel>> GetWeek(
             [FromQuery] string deviceSn,
-            [FromQuery] int index = 0)
+            [FromQuery] int index = 0,
+            CancellationToken cancellationToken = default)
         {
             var machine = ResolveDevice(deviceSn);
 
@@ -36,12 +42,14 @@ namespace DahuaMachineDocking.WebApi.Controllers
                 throw new DahuaApiException($"计划索引 Index 取值范围 0-{ScheduleLimits.MaxIndex}", StatusCodes.Status400BadRequest);
             }
 
-            if (!SetSchedule.GetWeekSchedule(machine.lLoginID, index, machine.MachineSN, out var model, out var reason))
+            var result = await _operations.GetWeekScheduleAsync(machine, index, cancellationToken);
+
+            if (!result.Success)
             {
-                throw new DahuaApiException($"周计划读取失败：{reason}", StatusCodes.Status502BadGateway);
+                throw new DahuaApiException($"周计划读取失败：{result.Message}", StatusCodes.Status502BadGateway);
             }
 
-            return ApiResponse<WeekScheduleModel>.Ok(model, "周计划读取成功");
+            return ApiResponse<WeekScheduleModel>.Ok(result.Data, "周计划读取成功");
         }
 
         /// <summary>
@@ -66,10 +74,11 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
         /// <summary>读取假日组 + 假日计划。</summary>
         [HttpGet("holiday")]
-        public ApiResponse<HolidayConfigModel> GetHoliday(
+        public async Task<ApiResponse<HolidayConfigModel>> GetHoliday(
             [FromQuery] string deviceSn,
             [FromQuery] int groupIndex = 0,
-            [FromQuery] int planIndex = 0)
+            [FromQuery] int planIndex = 0,
+            CancellationToken cancellationToken = default)
         {
             var machine = ResolveDevice(deviceSn);
 
@@ -83,13 +92,14 @@ namespace DahuaMachineDocking.WebApi.Controllers
                 throw new DahuaApiException($"假日计划下标 PlanIndex 取值范围 0-{ScheduleLimits.MaxIndex}", StatusCodes.Status400BadRequest);
             }
 
-            if (!DaHuaMachineDocking.Distribute.SetHoliday.GetHoliday(
-                machine.lLoginID, groupIndex, planIndex, machine.MachineSN, out var model, out var reason))
+            var result = await _operations.GetHolidayAsync(machine, groupIndex, planIndex, cancellationToken);
+
+            if (!result.Success)
             {
-                throw new DahuaApiException($"假日配置读取失败：{reason}", StatusCodes.Status502BadGateway);
+                throw new DahuaApiException($"假日配置读取失败：{result.Message}", StatusCodes.Status502BadGateway);
             }
 
-            return ApiResponse<HolidayConfigModel>.Ok(model, "假日组与假日计划读取成功");
+            return ApiResponse<HolidayConfigModel>.Ok(result.Data, "假日组与假日计划读取成功");
         }
 
         /// <summary>

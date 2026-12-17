@@ -1,4 +1,4 @@
-using DaHuaMachineDocking.Distribute;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Models.EventStore;
 using DahuaMachineDocking.WebApi.Options;
 using System.Collections.Concurrent;
@@ -12,10 +12,10 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
     /// <para>
     /// <b>数据源有两路</b>，都来自大华设备：
     /// <list type="number">
-    /// <item><b>门禁刷卡记录</b> — <c>QueryDoorRecord.Query</c>（SDK <c>FindRecord</c>/<c>FindNextRecord</c> 分页，
+    /// <item><b>门禁刷卡记录</b> — 经 <see cref="IDeviceOperations"/> 门面调 SDK <c>FindRecord</c>/<c>FindNextRecord</c> 分页，
     /// 按天目录下载抓拍图），<b>设备侧参数与解析逻辑保持原样</b>；
     /// 拉回来的 <c>Events</c> 直接构造信封投进事件管道，与实时回调共用去重键。</item>
-    /// <item><b>报警记录</b> — <c>QueryDeviceRecord.QueryAlarmRecords</c>（SDK <c>FindRecord(ACCESS_ALARMRECORD)</c>），
+    /// <item><b>报警记录</b> — 经 <see cref="IDeviceOperations"/> 门面调 SDK <c>FindRecord(ACCESS_ALARMRECORD)</c>，
     /// 只入库供查询、<b>不转发下游</b>（信封不填 <c>ForwardPayload</c>）：下游报文协议只有人脸/刷卡两种码值，
     /// 报警是另一类语义，硬塞进去会污染下游。</item>
     /// </list>
@@ -30,6 +30,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         private readonly Settings _settings;
         private readonly AcsEventPublisher _publisher;
         private readonly AcsEventReconcileOptions _options;
+        private readonly IDeviceOperations _operations;
         private readonly ILogger<AcsEventReconcileService> _logger;
 
         private readonly ConcurrentDictionary<string, DateTimeOffset> _lastRunAt = new(StringComparer.OrdinalIgnoreCase);
@@ -40,12 +41,14 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             Settings settings,
             AcsEventPublisher publisher,
             AcsEventReconcileOptions options,
+            IDeviceOperations operations,
             ILogger<AcsEventReconcileService> logger)
         {
             _devices = devices;
             _settings = settings;
             _publisher = publisher;
             _options = options;
+            _operations = operations;
             _logger = logger;
         }
 
@@ -102,16 +105,12 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 
                 try
                 {
-                    var doorRecords = await Task.Run(
-                        () => QueryDoorRecord.QueryWithRaw(
-                            machine.lLoginID,
-                            start.LocalDateTime,
-                            end.LocalDateTime,
-                            _settings.PicturePath,
-                            _settings.PictureUrl),
-                        ct);
+                    var doorResult = await _operations.QueryDoorRecordsRawAsync(
+                        machine, start.LocalDateTime, end.LocalDateTime, ct);
 
-                    doorRecords ??= new List<DoorRecordItem>();
+                    var doorRecords = doorResult.Success
+                        ? (doorResult.Data ?? new List<DoorRecordItem>())
+                        : new List<DoorRecordItem>();
 
                     var truncated = doorRecords.Count > maxEvents;
                     var toPublish = truncated ? doorRecords.Take(maxEvents) : doorRecords;
@@ -119,11 +118,11 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 
                     foreach (var record in toPublish)
                     {
-                        // 原始报文 = 设备查询返回的记录结构体（对账通道没有实时回调那份结构体）
-                        var envelope = AcsEventEnvelope.FromEvents(
-                            record.Events,
-                            AcsEventRecordFactory.SourceReconcile,
-                            payload: AcsEventRecordFactory.SerializeRaw(record.Raw));
+                        // 取数层只返回设备原始记录（不再组装 Events）；
+                        // 消费端直接从原始结构体构造信封，是否转发由转发服务按开门方式判定
+                        var envelope = AcsEventEnvelope.FromCardRecord(
+                            record.Raw,
+                            AcsEventRecordFactory.SourceReconcile);
 
                         if (_publisher.Publish(envelope))
                         {
@@ -133,14 +132,13 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 
                     // 第二种数据源：设备上的报警记录（恶意开门、门未关等）。
                     // 单独拉、单独构造信封——不能走 FromEvents：那条映射把 Major 固定成 5、
-                    // Minor 只区分人脸(75)/刷卡(1)，报警记录经由它会变成一条"合法卡比对通过"，语义全错。
-                    var alarms = await Task.Run(
-                        () => QueryDeviceRecord.QueryAlarmRecords(
-                            machine.lLoginID,
-                            deviceId,
-                            start.LocalDateTime,
-                            end.LocalDateTime),
-                        ct);
+                    // Minor 按门禁开门方式（emOpenMethod）归类，报警记录经由它会变成一条门禁认证事件，语义全错。
+                    var alarmResult = await _operations.QueryAlarmRecordsAsync(
+                        machine, start.LocalDateTime, end.LocalDateTime, ct);
+
+                    var alarms = alarmResult.Success
+                        ? (alarmResult.Data ?? new List<AlarmRecordInfo>())
+                        : new List<AlarmRecordInfo>();
 
                     // 与刷卡记录同一上限：设备上的报警历史可能很长，
                     // 不截断会在某一轮一次性灌爆事件队列
@@ -221,7 +219,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// 与门禁刷卡记录（<see cref="AcsEventEnvelope.FromEvents"/>）的区别都是刻意的：
         /// <list type="number">
         /// <item><c>Major = 1</c>（报警），而不是固定成 5（门禁事件）；</item>
-        /// <item><c>Minor</c> 用设备侧报警类型码，不做人脸(75)/刷卡(1) 的归类；</item>
+        /// <item><c>Minor</c> 用设备侧报警类型码，不做门禁开门方式（emOpenMethod）的归类；</item>
         /// <item><c>IsAccessControl = false</c>：它不是一次认证，没有成败、也没有开门方式；</item>
         /// <item><c>ForwardPayload</c> 保持 <c>null</c> —— 转发链路按"空载荷 = 只入库、不外发"处理，
         /// 于是报警记录只落在事件库（<c>dahua-events.db</c>）里供查询，不会给下游新增报文类型。</item>
@@ -280,7 +278,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         private List<im_machine> ResolveTargets(IReadOnlyList<string>? deviceIds)
         {
             var online = _devices.Snapshot()
-                .Where(machine => machine.lLoginID != IntPtr.Zero)
+                .Where(machine => _devices.IsOnline(machine.MachineSN))
                 .ToList();
 
             var filter = deviceIds is { Count: > 0 }

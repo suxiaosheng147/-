@@ -82,6 +82,9 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 if (_options.AutoCreate)
                 {
                     await db.Database.EnsureCreatedAsync(ct);
+
+                    // EnsureCreated 只建表、不补列：老库需要补上新增的 Major/Minor 两列
+                    await EnsureMajorMinorColumnsAsync(db, ct);
                 }
 
                 // 建表后做一次真实查询，确认表真的可用（AutoCreate=false 时也是这里发现缺表）
@@ -103,6 +106,46 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         }
 
         /// <summary>
+        /// 老库补列（幂等）：EnsureCreated 对已存在的表不会加列，列已存在时忽略异常。
+        /// 语句按 provider 生成（SQL Server 的 ADD COLUMN 不带 COLUMN 关键字）。
+        /// </summary>
+        private async Task EnsureMajorMinorColumnsAsync(AcsEventDbContext db, CancellationToken ct)
+        {
+            var isSqlServer = db.Database.IsSqlServer();
+            var isMySql = db.Database.IsMySql();
+            var table = TableName;
+
+            var majorType = isSqlServer ? "INT NOT NULL DEFAULT 0" : "INTEGER NOT NULL DEFAULT 0";
+
+            var statements = new[]
+            {
+                isSqlServer
+                    ? $"ALTER TABLE [{table}] ADD [Major] {majorType}"
+                    : isMySql
+                        ? $"ALTER TABLE `{table}` ADD COLUMN `Major` INT NOT NULL DEFAULT 0"
+                        : $"ALTER TABLE \"{table}\" ADD COLUMN \"Major\" INTEGER NOT NULL DEFAULT 0",
+                isSqlServer
+                    ? $"ALTER TABLE [{table}] ADD [Minor] {majorType}"
+                    : isMySql
+                        ? $"ALTER TABLE `{table}` ADD COLUMN `Minor` INT NOT NULL DEFAULT 0"
+                        : $"ALTER TABLE \"{table}\" ADD COLUMN \"Minor\" INTEGER NOT NULL DEFAULT 0",
+            };
+
+            foreach (var sql in statements)
+            {
+                try
+                {
+                    await db.Database.ExecuteSqlRawAsync(sql, ct);
+                    LogHelper.Info($"事件库老表已补列：{table}.{sql}");
+                }
+                catch
+                {
+                    // 列已存在（含刚建好的新库）—— 忽略
+                }
+            }
+        }
+
+        /// <summary>
         /// 批量写入（按去重键幂等）。
         /// 返回本次<b>真正新增</b>的去重键集合，供上层判断是否需要转发。
         /// </summary>
@@ -112,7 +155,8 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         {
             if (!IsEnabled)
             {
-                return new AcsEventWriteResult(0, records.Count, false, "事件库未启用");
+                // 事件库未启用时不阻断消费（不重试、不进死信），仅记录原因
+                return new AcsEventWriteResult(0, records.Count, true, "事件库未启用");
             }
 
             if (records.Count == 0)
@@ -239,6 +283,16 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 q = q.Where(e => e.ErrorCode == query.ErrorCode.Value);
             }
 
+            if (query.Major.HasValue)
+            {
+                q = q.Where(e => e.Major == query.Major.Value);
+            }
+
+            if (query.Minor.HasValue)
+            {
+                q = q.Where(e => e.Minor == query.Minor.Value);
+            }
+
             if (!string.IsNullOrWhiteSpace(query.EventType))
             {
                 var eventType = query.EventType.Trim();
@@ -344,6 +398,20 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 .Take(limit)
                 .ToListAsync(ct);
 
+            var majors = await db.Events.AsNoTracking()
+                .GroupBy(e => e.Major)
+                .Select(g => new { Value = g.Key, Count = g.LongCount() })
+                .OrderByDescending(x => x.Count)
+                .Take(limit)
+                .ToListAsync(ct);
+
+            var minors = await db.Events.AsNoTracking()
+                .GroupBy(e => e.Minor)
+                .Select(g => new { Value = g.Key, Count = g.LongCount() })
+                .OrderByDescending(x => x.Count)
+                .Take(limit)
+                .ToListAsync(ct);
+
             var errorCodes = await db.Events.AsNoTracking()
                 .Where(e => e.Status == false)
                 .GroupBy(e => e.ErrorCode)
@@ -359,6 +427,8 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 Channels = channels.Select(x => new AcsEventFacetItem(x.Value.ToString(), x.Count)).ToList(),
                 OpenMethods = openMethods.Select(x => new AcsEventFacetItem(x.Value.ToString(), x.Count)).ToList(),
                 Directions = directions.Select(x => new AcsEventFacetItem(x.Value.ToString(), x.Count)).ToList(),
+                Majors = majors.Select(x => new AcsEventFacetItem(x.Value.ToString(), x.Count)).ToList(),
+                Minors = minors.Select(x => new AcsEventFacetItem(x.Value.ToString(), x.Count)).ToList(),
                 ErrorCodes = errorCodes.Select(x => new AcsEventFacetItem(x.Value.ToString(), x.Count)).ToList(),
             };
         }

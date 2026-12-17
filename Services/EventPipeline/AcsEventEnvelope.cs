@@ -27,10 +27,10 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// <summary>业务事件类型码（196893 / 198914）。</summary>
         public string? EventType { get; set; }
 
-        /// <summary>平台协议字段：下游门禁事件的 <c>major</c>（固定 5），仅供转发报文使用，不入库</summary>
+        /// <summary>平台协议字段：下游事件的 <c>major</c>（门禁固定 5 / 报警 1，详见 <see cref="AcsEventRecord.Major"/>），同时入库</summary>
         public int? Major { get; set; } = 5;
 
-        /// <summary>平台协议字段：下游 <c>minor</c>（人脸 75 / 非人脸 1），仅供转发白名单兜底，不入库</summary>
+        /// <summary>次类型，同时入库：门禁事件取大华 <c>emOpenMethod</c> 原值（16 人脸 / 2 刷卡 …），报警事件取设备报警类型码</summary>
         public int? Minor { get; set; }
 
         /// <summary>平台协议字段：人员类型（1/2/3），仅用于转发报文与去重键，不入库</summary>
@@ -61,6 +61,15 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// </para>
         /// </summary>
         public bool? Result { get; set; }
+
+        /// <summary>
+        /// 开门操作码（大华 <c>nErrorCode</c>，失败原因；0 = 没有错误）。
+        /// <para>
+        /// SDK 通道由 <see cref="Raw"/> 带进入库实体；对账通道没有 Raw，
+        /// 由 <see cref="FromEvents"/> 从报文 <c>ExtEventErrorCode</c> 取到这里，供 <see cref="ToRecord"/> 落库
+        /// </para>
+        /// </summary>
+        public int? ErrorCode { get; set; }
 
         /// <summary>
         /// 开门方式（大华 <c>emOpenMethod</c> / <c>EM_ACCESS_DOOROPEN_METHOD</c>），对账/手工补录通道为 null
@@ -134,6 +143,18 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         {
             var raw = Raw;
 
+            // 门禁事件（Major=5）的次类型随结果语义变化：
+            //   成功（bStatus=true）→ 开门方式 emOpenMethod；失败（bStatus=false）→ 开门操作码 nErrorCode。
+            // 开门方式取值优先级：设备原始快照 → 信封字段 → Minor（FromEvents 已把按 eventType 推断值放这里）。
+            // 报警等其它主类型的 Minor 由调用方自带（报警=设备报警类型码），不在这里改写。
+            var status = raw?.Status ?? Result ?? false;
+            var openMethodValue = raw?.OpenMethod ?? OpenMethod ?? Minor ?? 0;
+            var errorCodeValue = raw?.ErrorCode ?? ErrorCode ?? 0;
+            var major = Major ?? 0;
+            var minor = major == 5
+                ? (status ? openMethodValue : errorCodeValue)
+                : (Minor ?? 0);
+
             return new AcsEventRecord
             {
                 DedupKey = DedupKey,
@@ -149,14 +170,14 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 RealUtcTime = ParseUtcClock(raw?.RealUtcTime),
                 DeviceEventId = raw?.DeviceEventId ?? 0,
                 Direction = raw?.EventType ?? 0,
-                Status = raw?.Status ?? Result ?? false,
+                Status = status,
                 CardType = raw?.CardType ?? 0,
-                OpenMethod = raw?.OpenMethod ?? OpenMethod ?? 0,
+                OpenMethod = openMethodValue,
                 CardNo = raw?.CardNo ?? CardNo,
                 ReaderId = raw?.ReaderId,
                 UserId = raw?.UserId,
                 SnapUrl = raw?.SnapUrl,
-                ErrorCode = raw?.ErrorCode ?? 0,
+                ErrorCode = errorCodeValue,
                 PunchingRecNo = raw?.PunchingRecNo ?? 0,
                 PictureCount = raw?.PictureCount ?? 0,
                 ImageIndex = raw?.ImageIndex ?? 0,
@@ -164,6 +185,8 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 AttendanceState = raw?.AttendanceState ?? 0,
 
                 // 平台运营字段
+                Major = major,
+                Minor = minor,
                 EventSerialNo = EventSerialNo,
                 EventType = EventType,
                 PayloadFormat = PayloadFormat,
@@ -228,8 +251,9 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 DedupKeyOverride = request.Force ? $"{baseKey}:force:{Guid.NewGuid():N}" : null,
                 EventSerialNo = AcsEventRecordFactory.BuildEventSerialNo(deviceId, null, userId, eventTime),
                 EventType = request.EventType,
-                Major = 5,
-                Minor = AccessControlOpenMethods.IsFace(openMethod) ? 75 : 1,
+                Major = request.Major ?? 5,
+                // 次类型同 FromEvents：直接取大华开门方式原值，缺省按人脸→16、其余→2
+                Minor = request.Minor ?? (AccessControlOpenMethods.IsFace(openMethod) ? 16 : 2),
                 OpenMethod = openMethod == 0 ? null : openMethod,
                 Result = request.Status,
                 Raw = new SnapEventRawInfo
@@ -298,8 +322,13 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 ? AccessControlOpenMethods.ToVerifyMode(openMethod)
                 : (isFace ? "face" : "card");
 
-            // 次类型只表达"人脸 / 刷卡"两类（下游与字典按它筛选），失败语义由 ExtEventResult / ExtEventErrorCode 表达
-            int minor = isFace ? 75 : 1;
+            // 次类型（门禁事件）= 大华 emOpenMethod 原值：16 人脸 / 2 刷卡 / 1 密码 / 7 指纹 /
+            // 15 二维码 / 18 人脸+身份证 … 直接反映细粒度开门方式，取值表见 AccessControlOpenMethods。
+            // 认证方式拿不到的通道（eventType 兜底）按 196893→16 人脸、其余→2 刷卡。
+            // 失败语义由 Result/ErrorCode 表达，不在这里体现。
+            int minor = openMethod != 0
+                ? openMethod
+                : (string.Equals(events.eventType, "196893", StringComparison.Ordinal) ? 16 : 2);
 
             // 原始报文：调用方给了就用（对账通道 = 设备查询返回的记录结构体 JSON），
             // 否则取回调时的设备结构体快照（SDK 实时通道）
@@ -311,6 +340,8 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 Source = source,
                 EventSerialNo = events.eventId,
                 EventType = events.eventType,
+                // 门禁事件主类型固定为 5：本映射服务于 OnAnalyzerData 实时回调与历史对账门禁刷卡，
+                // 两者都是门禁事件（报警记录走 ToAlarmEnvelope，Major=1，不经这里）
                 Major = 5,
                 Minor = minor,
                 OpenMethod = openMethod == 0 ? null : openMethod,
@@ -320,6 +351,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 DoorNo = null,
                 VerifyMode = verifyMode,
                 Result = data?.ExtEventResult,
+                ErrorCode = data?.ExtEventErrorCode,
                 Raw = raw,
                 PictureFileName = string.IsNullOrWhiteSpace(picturePath) ? null : Path.GetFileName(picturePath),
                 PictureUrl = data?.ExtEventPictureURL,
@@ -327,6 +359,68 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                 PayloadFormat = "json",
                 PayloadBytes = payload == null ? 0 : System.Text.Encoding.UTF8.GetByteCount(payload),
                 ForwardPayload = JsonHepler.ToJson(events),
+                EventTime = eventTime,
+                ReceivedAt = DateTimeOffset.Now,
+                EnqueuedAt = DateTimeOffset.Now,
+            };
+        }
+
+        /// <summary>
+        /// 对账通道：直接从设备查询原始记录（<see cref="DoorRecordRawInfo"/>）构造信封，
+        /// 不依赖预先组装的 <c>Events</c> 报文——取数层只返回原始结构体，是否转发由消费端转发服务按开门方式判定。
+        /// <para>
+        /// 去重键 / eventId 规则与 <see cref="OnAnalyzerData"/> 实时回调一致：
+        /// <c>{设备}:{人员}:{卡号}:{时间}</c>，人员编号从 UserID 前缀解析（10/20/30 → 1/2/3）。
+        /// </para>
+        /// </summary>
+        public static AcsEventEnvelope FromCardRecord(
+            DaHuaMachineDocking.Distribute.DoorRecordRawInfo raw,
+            string source)
+        {
+            var deviceId = (raw.DeviceSn ?? string.Empty).Trim();
+            var employeeNo = string.IsNullOrWhiteSpace(raw.EmployeeNo) ? null : raw.EmployeeNo.Trim();
+            var cardNo = string.IsNullOrWhiteSpace(raw.CardNo) ? null : raw.CardNo.Trim();
+            var openMethod = raw.OpenMethod;
+
+            // 事件时间：取数层已用 DeviceTime.ToLocal 转成本地时间，这里不再加偏移
+            var eventTime = raw.EventTime.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(raw.EventTime.Value, DateTimeKind.Unspecified), DeviceTime.Offset)
+                : DateTimeOffset.Now;
+
+            var eventSerialNo = $"{deviceId}_{raw.UserType}_{employeeNo ?? string.Empty}_{eventTime:yyyyMMddHHmmss}";
+            // 平台业务码：人脸类 → 196893，其余 → 198914（与实时回调一致）
+            var eventType = AccessControlOpenMethods.IsFace(openMethod) ? "196893" : "198914";
+
+            // 原始报文 = 设备查询记录快照（与实时回调的 Payload 口径一致）
+            var snapRaw = raw.ToSnapRaw();
+            var payload = AcsEventRecordFactory.SerializeRaw(snapRaw);
+
+            // 转发报文：按平台上报格式组装（消费端据此判定是否转发，失败事件由转发服务按 Result 拦掉）
+            var forwardEvents = raw.BuildEvents(deviceId);
+            var forwardPayload = JsonHepler.ToJson(forwardEvents);
+
+            return new AcsEventEnvelope
+            {
+                DeviceId = deviceId,
+                Source = source,
+                EventSerialNo = eventSerialNo,
+                EventType = eventType,
+                Major = 5,
+                Minor = openMethod,
+                OpenMethod = openMethod == 0 ? null : openMethod,
+                UserType = raw.UserType == 0 ? null : raw.UserType,
+                EmployeeNo = employeeNo,
+                CardNo = cardNo,
+                VerifyMode = AccessControlOpenMethods.ToVerifyMode(openMethod),
+                Result = raw.Status,
+                ErrorCode = raw.ErrorCode,
+                Raw = snapRaw,
+                PictureFileName = string.IsNullOrWhiteSpace(raw.PicturePath) ? null : Path.GetFileName(raw.PicturePath),
+                PictureUrl = raw.PictureUrl,
+                Payload = payload,
+                PayloadFormat = "json",
+                PayloadBytes = System.Text.Encoding.UTF8.GetByteCount(payload),
+                ForwardPayload = forwardPayload,
                 EventTime = eventTime,
                 ReceivedAt = DateTimeOffset.Now,
                 EnqueuedAt = DateTimeOffset.Now,

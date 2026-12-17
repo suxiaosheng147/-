@@ -117,4 +117,4 @@ OnAnalyzerData（SDK 回调线程，只做内存操作）
 {"ExtEventResult":false,"ExtEventErrorCode":16,"ExtEventErrorMessage":"未授权"}
 ```
 
-> **推送策略**：`bStatus=false`（刷卡失败）的事件**只入库、不推送**——`AcsAlarmForwardService` 在转发前检查信封 `Result`，失败直接跳过（`forwardSkipped` 计数）；对账 / 手工补录通道没有该字段，照常推送
+> **推送策略**：`bStatus=false`（刷卡失败）的事件**只入库、不推送**——`AcsAlarmForwardService` 在转发前检查信封 `Result`，失败直接跳过（`forwardSkipped` 计数）；对账通道现在也带 `Result`，失败记录同样只入库；手工补录未传 `status` 时为 null，不受此限制

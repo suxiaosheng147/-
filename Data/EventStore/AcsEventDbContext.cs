@@ -100,6 +100,7 @@ namespace DahuaMachineDocking.WebApi.Data.EventStore
             evt.HasIndex(e => e.UserId).HasDatabaseName($"IX_{tableName}_UserId");
             evt.HasIndex(e => e.CardNo).HasDatabaseName($"IX_{tableName}_CardNo");
             evt.HasIndex(e => e.ErrorCode).HasDatabaseName($"IX_{tableName}_ErrorCode");
+            evt.HasIndex(e => new { e.Major, e.Minor }).HasDatabaseName($"IX_{tableName}_Major_Minor");
         }
     }
 }

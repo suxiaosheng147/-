@@ -1,4 +1,5 @@
 using DaHuaMachineDocking.Distribute;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Services.PlatformSync;
 using ISUPSDK.NETCore.Model;
 using System.Web;
@@ -66,53 +67,9 @@ namespace DaHuaMachineDocking.Customize
         {
             try
             {
-                bool ret1 = SetPersonCard.Clear(machine.lLoginID);
-                bool ret2 = SetPersonInfo.Clear(machine.lLoginID, 5000);
-                bool ret3 = SetPersonInfo.PostManager(machine.lLoginID, machine.adminId, machine.adminName, machine.adminPwd);
-                bool ret4 = SetPersonFace.Clear(machine.lLoginID);
-                if (!(ret1 && ret2 && ret3 && ret4))
-                    return false;
-                //设置DoorOpenMethod(开门方式):
-
-                bool lb = false;
-                string name = "";
-                for (int i = 1; i < 16; i++)
-                {
-
-                    name = "门" + i;
-
-                    var doorData = new DoorData() { groupID = i, fromTime1 = "00:00:00", toTime1 = "00:00:10", name = name };
-
-
-                    lb = SetDoor.SetTime(machine.lLoginID, doorData);
-
-                    LogHelper.Info("设置门" + i + "时间；是否成功" + lb);
-                }
-
-                #region 全天候不通行模板
-
-                var doorData1 = new DoorData { groupID = 99, fromTime1 = "00:00:00", toTime1 = "00:00:03", name = "全天候不通行模板" };
-                lb = SetDoor.SetTime(machine.lLoginID, doorData1);
-
-
-                LogHelper.Info("设置门全天候不通行模板时间；是否成功" + lb);
-                #endregion
-
-                #region 全天候通行模板 
-
-                var doorData2 = new DoorData { groupID = 98, fromTime1 = "00:00:00", toTime1 = "23:59:59", name = "全天候通行模板" };
-                lb = SetDoor.SetTime(machine.lLoginID, doorData2);
-
-                LogHelper.Info("设置门全天候通行模板时间；是否成功" + lb);
-                #endregion
-
-
-                string authorizationToken = PlatformApiClient.CreateToken(settings.WebCheckCode1);
-                var url = Common.GetUrl(settings.ReturnInitUrl, machine.MachineSN);
-                string urlDB = await PlatformApiClient.PutAsync(url, null, authorizationToken); // 异步调用 PostUrl
-
-
-                return true;
+                // 逻辑已内联到门面 InitAsync（4 Clear + 15 SetDoor + 2 模板 + 平台回执）
+                var result = await DeviceOperationsProvider.Current.InitAsync(machine);
+                return result.Success;
             }
             catch (Exception ex)
             {
@@ -166,28 +123,11 @@ namespace DaHuaMachineDocking.Customize
                             HolidayGroupCode = item.HolidayGroupCode,
                             PersonName = item.PersonName,
                         };
-                        string type = "";
-                        switch (item.PersonType)
-                        {
-                            case "01":
-                                type = "10";
-                                break;
-                            case "02":
-                                type = "20";
-                                break;
-                            case "03":
-                                type = "30";
-                                break;
-
-
-                            default:
-                                break;
-                        }
+                        string type = DevicePolicy.TryToDeviceUserPrefix(item.PersonType);
                         string szUserId = type + item.PersonId.ToString() + "-" + machine.MachineSN;
 
-
-                        var da = SetPersonInfo.Set(machine.lLoginID, person, szUserId);
-                        if (da.lb)
+                        var leaveResult = await DeviceOperationsProvider.Current.SyncPlatformLeaveAsync(machine, person, szUserId);
+                        if (leaveResult.Success)
                         {
                             setData.Add(new PutSyncLeaveData()
                             {
@@ -270,29 +210,13 @@ namespace DaHuaMachineDocking.Customize
 
                         };
 
-                        string type = "";
-                        switch (item.PersonType)
-                        {
-                            case "01":
-                                type = "10";
-                                break;
-                            case "02":
-                                type = "20";
-                                break;
-                            case "03":
-                                type = "30";
-                                break;
-
-
-                            default:
-                                break;
-                        }
+                        string type = DevicePolicy.TryToDeviceUserPrefix(item.PersonType);
 
                         string szUserId = type + item.PersonId.ToString() + "-" + machine.MachineSN;
-                        var da = SetPersonInfo.Set(machine.lLoginID, person, szUserId);
-                        if (da.lb)
+                        var leaveResult = await DeviceOperationsProvider.Current.SyncPlatformLeaveAsync(machine, person, szUserId);
+                        if (leaveResult.Success)
                         {
-                            
+
                             setData.Add(new PutSyncLeaveData()
                             {
                                 ErrorMessage = "",
@@ -370,7 +294,7 @@ namespace DaHuaMachineDocking.Customize
                                         State = operationMachineResult.Success ? 3 : 2;
                                         break;
                                     case 3:
-                                        var delPerson = DeletePerson(machine, item);
+                                        var delPerson = await DeletePerson(machine, item);
                                         State = delPerson.Item1 ? 3 : 2;
                                         ErrorMessage = delPerson.Item2;
 
@@ -426,35 +350,13 @@ namespace DaHuaMachineDocking.Customize
         /// <param name="machine"></param>
         /// <param name="person"></param>
         /// <returns></returns>
-        public static (bool, string) DeletePerson(im_machine machine, SyncPersonDataPage person)
+        public static async Task<(bool, string)> DeletePerson(im_machine machine, SyncPersonDataPage person)
         {
             try
             {
-                string type = "";
-                switch (person.PersonType)
-                {
-                    case "01":
-                        type = "10";
-                        break;
-                    case "02":
-                        type = "20";
-                        break;
-                    case "03":
-                        type = "30";
-                        break;
+                var result = await DeviceOperationsProvider.Current.SyncPlatformAuthPersonDeleteAsync(machine, person);
 
-
-                    default:
-                        break;
-                }
-
-
-                string szuserId = type + person.PersonId.ToString() + "-" + machine.MachineSN;
-
-                var da = SetPersonInfo.Del(machine.lLoginID, szuserId);
-
-
-                if (da.lb)
+                if (result.Success)
                 {
                     return (true,"");
                 }
@@ -482,62 +384,16 @@ namespace DaHuaMachineDocking.Customize
 
             try
             {
-                string type = "";
-                switch (person.PersonType)
+                // 逻辑已内联到门面 SyncPlatformAuthPersonAsync（类型映射 + 三段明细）
+                var opResult = await DeviceOperationsProvider.Current.SyncPlatformAuthPersonAsync(machine, person);
+
+                if (opResult.Success && opResult.Data != null)
                 {
-                    case "01":
-                        type = "10";
-                        break;
-                    case "02":
-                        type = "20";
-                        break;
-                    case "03":
-                        type = "30";
-                        break;
-
-
-                    default:
-                        break;
+                    return opResult.Data;
                 }
 
-
-                string szuserId = type + person.PersonId.ToString() + "-" + machine.MachineSN;
-               
-                var ret1 = false;
-                var personInfo = SetPersonInfo.Add(machine.lLoginID, person, szuserId);
-                ret1 = personInfo.lb;
-                result.IssuePersonInfoResult = new IssuePersonInfoResult()
-                {
-                    ErrorMessage = personInfo.erroStr,
-                    Success = ret1
-                };
-
-                result.Success = ret1;
-                //添加卡
-                if (!string.IsNullOrEmpty(person.CardId) && ret1)
-                {
-                    var personCard = SetPersonCard.Add(machine.lLoginID, person.CardId, szuserId);
-                    result.Success = personCard.lb;
-                    result.IssuePersonCardResult = new IssuePersonCardResult()
-                    {
-                        Success = personCard.lb,
-                        ErrorMessage = personCard.erroStr,
-
-                    };
-                }
-                
-                if (ret1 && !string.IsNullOrWhiteSpace(person.Pic))
-                {
-                    var per = await SetPersonFace.AddFaceAsync(machine.lLoginID, szuserId, person.Pic);
-                    result.IssuePersonFaceResult = new IssuePersonFaceResult()
-                    {
-                        Success = per.Success,
-                        ErrorMessage = per.ErrorMessage
-                    };
-                    result.Success = per.Success;
-                }
-                return result;
-
+                // 业务失败也带回明细
+                return opResult.Data ?? result;
             }
             catch (Exception ex)
             {
@@ -599,12 +455,12 @@ namespace DaHuaMachineDocking.Customize
                             // 新增/更新门禁（原Method=1/2）
                             case 1:
                             case 2:
-                                HandleAddOrUpdateDoor(machine, doorItem, currentTime, syncResultList);
+                                await HandleAddOrUpdateDoor(machine, doorItem, currentTime, syncResultList);
                                 break;
 
                             // 删除门禁（原Method=3）
                             case 3:
-                                HandleDeleteDoor(machine, doorItem, currentTime, syncResultList);
+                                await HandleDeleteDoor(machine, doorItem, currentTime, syncResultList);
                                 break;
 
                             // 未知操作类型
@@ -815,13 +671,7 @@ namespace DaHuaMachineDocking.Customize
         /// <summary>平台人员类型 → 设备侧用户 ID（<c>{type}{personId}-{machineSn}</c>）。</summary>
         private static string BuildUserId(string? personType, int personId, string machineSn)
         {
-            string type = personType switch
-            {
-                "01" => "10",
-                "02" => "20",
-                "03" => "30",
-                _ => string.Empty,
-            };
+            string type = DevicePolicy.TryToDeviceUserPrefix(personType);
 
             return $"{type}{personId}-{machineSn}";
         }
@@ -851,12 +701,12 @@ namespace DaHuaMachineDocking.Customize
         /// <summary>
         /// 处理新增/更新门禁（认证规则；供队列模式执行器复用，设备报文与直发模式一致）。
         /// </summary>
-        public static void HandleAddOrUpdateDoor(im_machine machine,
+        public static async Task HandleAddOrUpdateDoor(im_machine machine,
             AuthRuleDoorData doorItem,
             DateTime currentTime,
             List<PutSyncDoorData> syncResultList)
         {
-         
+
 
             OperationDoorResult operationDoorResult = new();
 
@@ -873,13 +723,15 @@ namespace DaHuaMachineDocking.Customize
 
             };
 
-            // 周计划（模板 + 时间段）一次下发，下发明细用于回填模板结果与时间段结果
-            var ret = SetDoor.SetTime(machine.lLoginID, doorData, out DoorIssueDetail timeDetail);
+            // 周计划（模板 + 时间段）→ 门面 SetDoorTimeWithDetailAsync
+            var timeResult = await DeviceOperationsProvider.Current.SetDoorTimeWithDetailAsync(machine, doorData);
+            var ret = timeResult.Success;
+            var timeDetail = timeResult.Data ?? new DoorIssueDetail();
 
-            // 参考 HolidaySetForm：下发假日组（SPECIALDAY_GROUP）+ 假日计划（SPECIALDAYS_SCHEDULE）
-            // 假日计划生效门通道号按现有 Code 字段推导
-            var holidayRet = SetDoor.SetHoliday(machine.lLoginID, doorItem.HolidayGroupDatas, doorItem.Code,
-                out List<HolidayIssueDetail> holidayDetails);
+            // 假日组 + 假日计划 → 门面 SetDoorHolidayWithDetailAsync
+            var holidayResult = await DeviceOperationsProvider.Current.SetDoorHolidayWithDetailAsync(machine, doorItem.HolidayGroupDatas, doorItem.Code);
+            var holidayRet = holidayResult.Success;
+            var holidayDetails = holidayResult.Data ?? new List<HolidayIssueDetail>();
 
             operationDoorResult.Success = ret && holidayRet;
             operationDoorResult.IssueCardTemplateResult = ToIssueCardDoorResult(timeDetail);
@@ -1066,7 +918,7 @@ namespace DaHuaMachineDocking.Customize
         /// <summary>
         /// 处理门禁删除逻辑
         /// </summary>
-        public static void HandleDeleteDoor(im_machine machine, AuthRuleDoorData doorItem, DateTime currentTime, List<PutSyncDoorData> syncResultList)
+        public static async Task HandleDeleteDoor(im_machine machine, AuthRuleDoorData doorItem, DateTime currentTime, List<PutSyncDoorData> syncResultList)
         {
 
             const string DefaultTimeFrom = "00:00:00";
@@ -1083,7 +935,9 @@ namespace DaHuaMachineDocking.Customize
                 fromTime4 = string.Empty,
                 toTime4 = string.Empty
             };
-            if (SetDoor.SetTime(machine.lLoginID, doorData))
+            // 门禁时间设置 → 门面 SetDoorTimeAsync
+            var result = await DeviceOperationsProvider.Current.SetDoorTimeAsync(machine, doorData);
+            if (result.Success)
             {
                 syncResultList.Add(CreateSyncResult(doorItem.Id, 1,
                      string.Empty, null, 3));
@@ -1122,7 +976,8 @@ namespace DaHuaMachineDocking.Customize
                         var startTime = syncAcsEventResult.StartTime;
 
 
-                        var da = QueryDoorRecord.Query(machine.lLoginID, startTime, endTime, settings.PicturePath, settings.PictureUrl);
+                        var recordsResult = await DeviceOperationsProvider.Current.QueryDoorRecordsAsync(machine, startTime, endTime);
+                        var da = recordsResult.Success ? recordsResult.Data : null;
                         string json_data = string.Empty;
                         int int_state = 1;
                         if (da != null && da.Count > 0)

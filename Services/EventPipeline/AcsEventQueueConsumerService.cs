@@ -214,12 +214,19 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
                     if (insertedKeys.Contains(envelope.DedupKey))
                     {
                         // 只有真正新增的事件才转发，避免"回调 + 对账"重复发下游
-                        var forwarded = await _forward.ForwardAsync(envelope, ct);
+                        var outcome = await _forward.ForwardAsync(envelope, ct);
 
-                        if (!forwarded)
+                        if (outcome == ForwardOutcome.Failed)
                         {
                             _logger.LogWarning(
                                 "事件已入库但转发失败（可在下游按 eventId 幂等补发）：{EventSerialNo}",
+                                envelope.EventSerialNo);
+                        }
+                        else if (outcome == ForwardOutcome.Skipped)
+                        {
+                            // 按规则跳过（认证失败 / 不在白名单 / 无图等）不是故障，不告警
+                            _logger.LogDebug(
+                                "事件已入库，按转发规则跳过：{EventSerialNo}",
                                 envelope.EventSerialNo);
                         }
                     }

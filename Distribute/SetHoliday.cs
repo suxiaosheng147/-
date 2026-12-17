@@ -1,4 +1,5 @@
 using NetSDKCS;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using System.Runtime.InteropServices;
 using System.Text;
 using DahuaMachineDocking.WebApi.Dtos;
@@ -133,8 +134,8 @@ namespace DaHuaMachineDocking.Distribute
                 model.Sections.Add(new TimeSegmentModel
                 {
                     Enabled = section.bEnable != 0,
-                    Begin = ToTimeString(section.iBeginHour, section.iBeginMin, section.iBeginSec),
-                    End = ToTimeString(section.iEndHour, section.iEndMin, section.iEndSec)
+                    Begin = DevicePolicy.ToTimeString(section.iBeginHour, section.iBeginMin, section.iBeginSec),
+                    End = DevicePolicy.ToTimeString(section.iEndHour, section.iEndMin, section.iEndSec)
                 });
             }
 
@@ -304,13 +305,13 @@ namespace DaHuaMachineDocking.Distribute
 
                         if (segment != null && segment.Enabled)
                         {
-                            if (!TryParseTime(segment.Begin, out int beginHour, out int beginMin, out int beginSec))
+                            if (!DevicePolicy.TryParseTime(segment.Begin, out int beginHour, out int beginMin, out int beginSec))
                             {
                                 error = $"假日计划第 {i + 1} 个时间段开始时间格式非法：{segment.Begin}（应为 HH:mm:ss）";
                                 return false;
                             }
 
-                            if (!TryParseTime(segment.End, out int endHour, out int endMin, out int endSec))
+                            if (!DevicePolicy.TryParseTime(segment.End, out int endHour, out int endMin, out int endSec))
                             {
                                 error = $"假日计划第 {i + 1} 个时间段结束时间格式非法：{segment.End}（应为 HH:mm:ss）";
                                 return false;
@@ -413,34 +414,6 @@ namespace DaHuaMachineDocking.Distribute
 
         private static DateTime ToDateTimeSafe(NET_TIME time)
             => time.dwYear == 0 ? DateTime.MinValue : time.ToDateTime();
-
-        private static string ToTimeString(int hour, int minute, int second)
-            => $"{hour:D2}:{minute:D2}:{second:D2}";
-
-        /// <summary>
-        /// 解析 HH:mm:ss / HH:mm 形式的时间。
-        /// </summary>
-        private static bool TryParseTime(string? text, out int hour, out int minute, out int second)
-        {
-            hour = minute = second = 0;
-
-            if (string.IsNullOrWhiteSpace(text))
-                return false;
-
-            string[] parts = text.Trim().Split(':');
-            if (parts.Length < 2 || parts.Length > 3)
-                return false;
-
-            if (!int.TryParse(parts[0], out hour) || !int.TryParse(parts[1], out minute))
-                return false;
-
-            if (parts.Length == 3 && !int.TryParse(parts[2], out second))
-                return false;
-
-            return hour is >= 0 and <= 23
-                && minute is >= 0 and <= 59
-                && second is >= 0 and <= 59;
-        }
 
         /// <summary>
         /// 按设备字段字节上限截断字符串（设备侧多按 ANSI 字节计长）。

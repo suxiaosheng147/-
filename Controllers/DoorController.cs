@@ -150,13 +150,15 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
         /// <summary>读取门禁配置（必须携带设备标识 deviceSn）。</summary>
         [HttpGet("config")]
-        public ApiResponse<DeviceInfoModel> Config([FromQuery] string? deviceSn)
+        public async Task<ApiResponse<DeviceInfoModel>> Config([FromQuery] string? deviceSn, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(deviceSn);
 
-            if (!SetDoor.GetConfig(machine.lLoginID))
+            var result = await _operations.GetDoorConfigAsync(machine, cancellationToken);
+
+            if (!result.Success)
             {
-                throw new DahuaApiException("门禁配置读取失败", StatusCodes.Status502BadGateway);
+                throw new DahuaApiException(result.Message ?? "门禁配置读取失败", StatusCodes.Status502BadGateway);
             }
 
             return ApiResponse<DeviceInfoModel>.Ok(new DeviceInfoModel

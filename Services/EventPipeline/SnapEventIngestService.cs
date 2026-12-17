@@ -1,14 +1,14 @@
 using DahuaMachineDocking.WebApi.Models.EventStore;
-using NetSDKCS;
 using System.Threading.Channels;
 
 namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 {
     /// <summary>回调投递的一条原始事件（只在内存里传递，由后台线程落图并投递事件管道）</summary>
     /// <param name="DeviceSn">设备标识</param>
-    /// <param name="Info">设备上报的门禁事件结构体（SDK 回调 Marshal 出来的原始数据）</param>
+    /// <param name="Info">设备上报的门禁事件业务快照（回调入口已完成 SDK 结构体投影）</param>
     /// <param name="Picture">抓拍图字节（无图为 null）</param>
-    public sealed record SnapIngestItem(string DeviceSn, NET_DEV_EVENT_ACCESS_CTL_INFO Info, byte[]? Picture);
+    /// <param name="EventTime">事件本地时间（回调入口解析，含 UTC→RealUTC→Now 回退）</param>
+    public sealed record SnapIngestItem(string DeviceSn, SnapEventRawInfo Info, byte[]? Picture, DateTime EventTime);
 
     /// <summary>
     /// 抓拍事件的统一入口（回调只投递，落图 / 组装 / 入队全在后台线程）
@@ -70,13 +70,13 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// <summary>
         /// 接收一条门禁事件：仅做计数与入队，<b>不做</b>文件或数据库 IO（SDK 回调线程要求快速返回）
         /// </summary>
-        public void Ingest(string deviceSn, NET_DEV_EVENT_ACCESS_CTL_INFO info, byte[]? pic)
+        public void Ingest(string deviceSn, SnapEventRawInfo info, byte[]? pic, DateTime eventTime)
         {
             Interlocked.Increment(ref _totalReceived);
             Interlocked.Increment(ref _accessControlEvents);
             _lastEventAt = DateTimeOffset.Now;
 
-            if (_channel.Writer.TryWrite(new SnapIngestItem(deviceSn, info, pic)))
+            if (_channel.Writer.TryWrite(new SnapIngestItem(deviceSn, info, pic, eventTime)))
             {
                 Interlocked.Increment(ref _buffered);
             }
@@ -89,7 +89,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         {
             try
             {
-                _dispatcher.Dispatch(item.DeviceSn, item.Info, item.Picture);
+                _dispatcher.Dispatch(item.DeviceSn, item.Info, item.Picture, item.EventTime);
             }
             catch (Exception ex)
             {

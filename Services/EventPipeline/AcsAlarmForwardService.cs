@@ -71,13 +71,13 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             }
         }
 
-        /// <summary>转发一条事件；返回是否至少有一条链路成功送达。</summary>
-        public async Task<bool> ForwardAsync(AcsEventEnvelope envelope, CancellationToken ct = default)
+        /// <summary>转发一条事件，返回处理结果（成功 / 按规则跳过 / 投递失败）。</summary>
+        public async Task<ForwardOutcome> ForwardAsync(AcsEventEnvelope envelope, CancellationToken ct = default)
         {
             if (!_enabled || string.IsNullOrWhiteSpace(envelope.ForwardPayload))
             {
                 _stats.IncForwardSkipped();
-                return false;
+                return ForwardOutcome.Skipped;
             }
 
             // 认证失败（设备 bStatus=false）只入库、不推送下游；对账 / 手工补录通道没有该字段（null），不受限制
@@ -85,7 +85,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             {
                 _stats.IncForwardSkipped();
                 _logger.LogDebug("报警转发跳过认证失败事件：{EventSerialNo}", envelope.EventSerialNo);
-                return false;
+                return ForwardOutcome.Skipped;
             }
 
             int attempts = 0;
@@ -123,29 +123,30 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             if (attempts == 0)
             {
                 _stats.IncForwardSkipped();
-                return false;
+                return ForwardOutcome.Skipped;
             }
 
             if (anySuccess)
             {
                 _stats.IncForwarded();
-                return true;
+                return ForwardOutcome.Forwarded;
             }
 
             _stats.IncForwardFailed();
-            return false;
+            return ForwardOutcome.Failed;
         }
 
         /// <summary>
         /// 按大华开门方式（<c>emOpenMethod</c>）白名单判定是否转发：
-        /// 留空 = 不限制；对账 / 手工补录没有该字段时按次类型推断认证方式
+        /// 留空 = 不限制；对账 / 手工补录没有该字段时跳过配置目标（只入库）。
         /// </summary>
         private bool ShouldForward(AcsEventEnvelope envelope, out string skipReason)
         {
             skipReason = string.Empty;
 
-            int? openMethod = envelope.OpenMethod
-                              ?? (envelope.Minor == 75 ? 16 : envelope.Minor == 1 ? 2 : null);
+            // 只用 emOpenMethod：Minor 现在语义是"成功=开门方式 / 失败=错误码"，
+            // 拿它兜底会把失败事件的错误码误当成开门方式，故不再使用。
+            int? openMethod = envelope.OpenMethod;
 
             if (openMethod is not { } method)
             {
@@ -243,5 +244,18 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 
             return copy;
         }
+    }
+
+    /// <summary>单条事件的转发处理结果。</summary>
+    public enum ForwardOutcome
+    {
+        /// <summary>成功送达至少一个目标。</summary>
+        Forwarded,
+
+        /// <summary>按规则跳过（未启用 / 认证失败 / 无开门方式 / 不在白名单 / 无图等），不是故障。</summary>
+        Skipped,
+
+        /// <summary>尝试投递但没有目标成功。</summary>
+        Failed,
     }
 }

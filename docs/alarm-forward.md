@@ -34,12 +34,13 @@
 1. **认证失败不推送**（固定，无需配置）：事件信封的 `Result`（设备 `bStatus`）为 `false` 时直接跳过，
    失败事件照常入库供查询；`Result = null`（对账 / 手工补录通道）不受限制。
 2. **开门方式白名单**：信封 `OpenMethod`（大华 `emOpenMethod`）命中 `OpenMethods` 才转发；
-   `OpenMethods` 留空 = 不限制。对账 / 手工补录没有该字段 → 按业务事件码推断认证方式（196893 人脸 / 198914 刷卡）。
+   `OpenMethods` 留空 = 不限制。对账 / 手工补录没有该字段 → 按次类型 `Minor`（大华 `emOpenMethod` 原值）推断认证方式。
 3. **人脸类要求图片**：`RequirePictureForFace=true` 时，人脸方式且 `PictureFileName` 为空 → 跳过。
 4. 不命中 → 跳过（事件照常入库）。
 
-> **成败与认证方式是两件事**：`Minor` 只表示认证方式
-> （人脸 `75` / 非人脸 `1`），成败由设备的 `bStatus`（`ExtEventResult`）判定，两者是独立维度。
+> **成败与认证方式是两件事**：门禁事件的 `Minor` 直接存大华 `emOpenMethod` 原值
+> （`16` 人脸 / `2` 刷卡 / `1` 密码 / `7` 指纹 / `15` 二维码 …，码表见 `AccessControlOpenMethods`），
+> 成败由设备的 `bStatus`（`ExtEventResult`）判定，两者是独立维度。转发白名单对老数据里的 `75`/`1` 旧码仍兼容。
 
 ## 三、投递与失败语义
 

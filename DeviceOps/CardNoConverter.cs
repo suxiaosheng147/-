@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.WebApi.DeviceOps
 {
     /// <summary>
     /// 卡号转换：平台十进制卡号 ↔ 设备侧 8 字节反序 16 进制卡号。

@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS `AcsEvents` (
     `AttendanceState`   INT          NOT NULL,
 
     -- 平台运营字段
+    `Major`             INT          NOT NULL DEFAULT 0 COMMENT '事件主类型（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件）',
+    `Minor`             INT          NOT NULL DEFAULT 0 COMMENT '事件次类型（含义由 Major 决定）',
     `EventSerialNo`     VARCHAR(128) NULL,
     `EventType`         VARCHAR(64)  NULL,
     `PayloadFormat`     VARCHAR(16)  NOT NULL,
@@ -64,5 +66,14 @@ CREATE TABLE IF NOT EXISTS `AcsEvents` (
     KEY        `IX_AcsEvents_Status`           (`Status`),
     KEY        `IX_AcsEvents_UserId`           (`UserId`),
     KEY        `IX_AcsEvents_CardNo`           (`CardNo`),
-    KEY        `IX_AcsEvents_ErrorCode`        (`ErrorCode`)
+    KEY        `IX_AcsEvents_ErrorCode`        (`ErrorCode`),
+    KEY        `IX_AcsEvents_Major_Minor`      (`Major`, `Minor`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- =====================================================================================
+-- 旧库升级（仅当表已存在、且缺少 Major/Minor 两列时执行；新库/已重建的表请跳过本节）：
+--   ALTER TABLE `AcsEvents`
+--       ADD COLUMN `Major` INT NOT NULL DEFAULT 0 COMMENT '事件主类型（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件）' AFTER `AttendanceState`,
+--       ADD COLUMN `Minor` INT NOT NULL DEFAULT 0 COMMENT '事件次类型（含义由 Major 决定）' AFTER `Major`,
+--       ADD INDEX `IX_AcsEvents_Major_Minor` (`Major`, `Minor`);
+-- =====================================================================================

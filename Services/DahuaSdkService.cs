@@ -446,7 +446,6 @@ namespace DahuaMachineDocking.WebApi.Services
                 var machine = new im_machine
                 {
                     MachineSN = device.sn,
-                    lLoginID = loginID,
                     Ip = device.ip,
                     Port = device.port.ToString(),
                     LinkTime = DateTime.Now,
@@ -456,8 +455,8 @@ namespace DahuaMachineDocking.WebApi.Services
                     Device = device
                 };
 
-                // 登记设备池 + loginID → deviceSn 反向索引 + 后台任务令牌
-                _devices.Register(machine);
+                // 登记设备池 + loginID 映射 + 后台任务令牌
+                _devices.Register(machine, loginID);
 
                 // 开启实时事件（刷脸/门禁）监听
                 bool listenOk = Listen(loginID);
@@ -483,8 +482,8 @@ namespace DahuaMachineDocking.WebApi.Services
             if (!_devices.Devices.TryGetValue(sn, out var machine) || machine == null)
                 return false;
 
-            if (machine.lLoginID != IntPtr.Zero)
-                NETClient.Logout(machine.lLoginID);
+            if (_devices.TryGetLoginId(sn, out var loginId))
+                NETClient.Logout(loginId);
 
             // 清反向索引 + 移出设备池 + 取消后台任务令牌
             _devices.Unregister(sn);
@@ -579,9 +578,12 @@ namespace DahuaMachineDocking.WebApi.Services
                 }
 
                 // 统一入口（对应参考实现 IsupAmsService.OnAlarmReceived → Ingest）：
-                // 只做计数 + 入内存队列（回调线程零 IO）；落图 / 组装 / 投递事件管道由后台 worker 完成，
-                // 异常在这里兜底（只记警告，不向 SDK 抛）
-                _snapIngest.Ingest(eventMachine.MachineSN, info, pic);
+                // 门禁/刷脸回调进来的事件，经 Dispatcher → FromEvents 会在信封上固定 Major=5（门禁事件），
+                // 再由队列消费者 ToRecord() 落库；不在这里组装报文、不在这里落图片、不写任何存储，异常只记警告。
+                // 投影前置：回调里完成 SDK 结构体 → 业务快照，事件管道只传业务模型
+                var rawInfo = DahuaEventMapper.ToRawInfo(eventMachine.MachineSN, info);
+                var shuaTime = DahuaEventMapper.ResolveEventTime(info);
+                _snapIngest.Ingest(eventMachine.MachineSN, rawInfo, pic, shuaTime);
                 return 1;
             }
             catch (Exception ex)
@@ -617,10 +619,10 @@ namespace DahuaMachineDocking.WebApi.Services
                     _reg = IntPtr.Zero;
                 }
 
-                foreach (var machine in _devices.Devices.Values)
+                foreach (var sn in _devices.Devices.Keys)
                 {
-                    if (machine.lLoginID != IntPtr.Zero)
-                        NETClient.Logout(machine.lLoginID);
+                    if (_devices.TryGetLoginId(sn, out var loginId))
+                        NETClient.Logout(loginId);
                 }
 
                 foreach (var cts in _devices.DeviceTasks.Values)

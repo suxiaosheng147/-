@@ -70,6 +70,11 @@
     </None>
   </ItemGroup>
 
+  <!-- NetSDKCS/ 已抽成独立类库（NetSDKCS.csproj），从主项目编译中排除避免重复编译 -->
+  <ItemGroup>
+    <Compile Remove="NetSDKCS\**" />
+  </ItemGroup>
+
   <!-- 移植代码的命名空间是 DaHuaMachineDocking（大写 H），与本项目自身的 DahuaMachineDocking.WebApi 区分开 -->
   <ItemGroup>
     <Using Include="DaHuaMachineDocking" />
@@ -78,6 +83,11 @@
     <Using Include="DaHuaMachineDocking.Customize" />
     <Using Include="DahuaMachineDocking.Customize" />
     <Using Include="ISUPSDK.NETCore.Model" />
+  </ItemGroup>
+
+  <!-- SDK 层：NetSDKCS P/Invoke + 结构体，独立类库引用 -->
+  <ItemGroup>
+    <ProjectReference Include="NetSDKCS\NetSDKCS.csproj" />
   </ItemGroup>
 
 </Project>

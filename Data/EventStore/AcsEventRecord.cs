@@ -96,6 +96,22 @@ namespace DahuaMachineDocking.WebApi.Data.EventStore
 
         #region 平台运营字段（去重 / 图片 / 转发 / 队列）
 
+        /// <summary>
+        /// 事件主类型：1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件；0 表示未分类
+        /// </summary>
+        public int Major { get; set; }
+
+        /// <summary>
+        /// 事件次类型，含义由 <see cref="Major"/> 决定：
+        /// <list type="bullet">
+        /// <item>门禁事件（5）+ 成功（<see cref="Status"/>=true）：开门方式 <c>emOpenMethod</c>（16 人脸 / 2 刷卡 / 1 密码 …）；</item>
+        /// <item>门禁事件（5）+ 失败（<see cref="Status"/>=false）：开门操作码 <c>nErrorCode</c>（0x10 未授权 / 0x61 人脸错误 …）；</item>
+        /// <item>报警（1）：设备侧报警类型码；</item>
+        /// <item>其它主类型：暂为 0。</item>
+        /// </list>
+        /// </summary>
+        public int Minor { get; set; }
+
         /// <summary>业务事件编号（与下游平台看到的 <c>eventId</c> 一致）</summary>
         public string? EventSerialNo { get; set; }
 

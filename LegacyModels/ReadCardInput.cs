@@ -147,8 +147,7 @@ namespace DaHuaMachineDocking.Model
         /// <summary>
         /// 刷卡/认证结果（对应设备 SDK 的 <c>bStatus</c>）：<c>true</c> 成功、<c>false</c> 失败。
         /// <para>
-        /// 实时回调一定有值；历史对账通道（设备记录）拿不到该状态，值为 null 时报文里不输出该字段，
-        /// 保持既有对账报文结构不变。
+        /// 实时回调与历史对账（设备记录）都会带上该状态；为 null 的通道（如手工补录）报文里不输出该字段。
         /// </para>
         /// </summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]

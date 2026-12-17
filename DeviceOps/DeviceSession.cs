@@ -99,17 +99,32 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
             CancellationToken cancellationToken = default)
             => ExecuteCoreAsync(operation, timeoutMs, action, cancellationToken);
 
+        /// <summary>
+        /// 在会话内执行一次<b>探活</b>调用（串行 + 超时）。
+        /// <para>
+        /// 与普通调用不同：不受"会话已降级"短路影响，也不改变会话健康状态，
+        /// 由调用方（看门狗）根据结果决定是否 <see cref="MarkHealthy"/> / <see cref="MarkDegraded"/>。
+        /// </para>
+        /// </summary>
+        public Task<DeviceResult<T>> ExecuteProbeAsync<T>(
+            string operation,
+            int timeoutMs,
+            Func<IntPtr, T> action,
+            CancellationToken cancellationToken = default)
+            => ExecuteCoreAsync(operation, timeoutMs, loginId => Task.FromResult(action(loginId)), cancellationToken, probe: true);
+
         private async Task<DeviceResult<T>> ExecuteCoreAsync<T>(
             string operation,
             int timeoutMs,
             Func<IntPtr, Task<T>> action,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool probe = false)
         {
             var timeout = Math.Max(timeoutMs, 100);
             System.Diagnostics.Stopwatch? watch = null;
 
-            // 会话已降级：快速失败，避免每次调用都等满超时
-            if (_degraded)
+            // 会话已降级：快速失败，避免每次调用都等满超时（探活不受此限制）
+            if (!probe && _degraded)
             {
                 _stats.Record(operation, false, DeviceErrorCode.Offline, 0, _options.SlowCallThresholdMs);
                 return DeviceResult<T>.Fail(
@@ -143,7 +158,10 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
                 var loginId = _loginIdProvider(DeviceSn);
                 if (loginId == IntPtr.Zero)
                 {
-                    MarkDegraded();
+                    if (!probe)
+                    {
+                        MarkDegraded();
+                    }
                     _stats.Record(operation, false, DeviceErrorCode.Offline, 0, _options.SlowCallThresholdMs);
                     return DeviceResult<T>.Fail(DeviceErrorCode.Offline, $"设备 {DeviceSn} 登录句柄无效（可能已掉线）", operation);
                 }
@@ -168,7 +186,10 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
                             operation);
                     }
 
-                    MarkDegraded();
+                    if (!probe)
+                    {
+                        MarkDegraded();
+                    }
                     _stats.Record(operation, false, DeviceErrorCode.Timeout, timeout, _options.SlowCallThresholdMs);
                     return DeviceResult<T>.Fail(DeviceErrorCode.Timeout, $"设备 {DeviceSn} 调用超时（{operation} > {timeout}ms）", operation);
                 }
@@ -176,7 +197,10 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
                 var value = await call;
                 watch.Stop();
 
-                MarkHealthy();
+                if (!probe)
+                {
+                    MarkHealthy();
+                }
                 _stats.Record(operation, true, DeviceErrorCode.None, watch.ElapsedMilliseconds, _options.SlowCallThresholdMs);
 
                 return DeviceResult<T>.Ok(value);
@@ -195,7 +219,7 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
             {
                 var code = SdkErrorCatalog.Classify(ex.Message);
 
-                if (code is DeviceErrorCode.Offline or DeviceErrorCode.Timeout or DeviceErrorCode.Busy)
+                if (!probe && code is DeviceErrorCode.Offline or DeviceErrorCode.Timeout or DeviceErrorCode.Busy)
                 {
                     MarkDegraded();
                 }

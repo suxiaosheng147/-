@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
@@ -13,15 +14,18 @@ namespace DahuaMachineDocking.WebApi.Controllers
     public sealed class FaceController : DeviceApiControllerBase
     {
         private readonly DeviceOpsOptions _deviceOpsOptions;
+        private readonly IDeviceOperations _operations;
 
         public FaceController(
             DeviceManager devices,
             Settings settings,
             DeviceTaskQueue tasks,
-            DeviceOpsOptions deviceOpsOptions)
+            DeviceOpsOptions deviceOpsOptions,
+            IDeviceOperations operations)
             : base(devices, settings, tasks)
         {
             _deviceOpsOptions = deviceOpsOptions;
+            _operations = operations;
         }
 
         /// <summary>下发人脸：下载照片并按 90KB 以内压缩后写入设备，异步执行。</summary>
@@ -66,13 +70,20 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
         /// <summary>查看设备上该人员是否已下发人脸（同步返回，不入任务队列）。</summary>
         [HttpPost("get")]
-        public ApiResponse<FaceInfoModel> Get([FromBody] QueryPersonRequest request)
+        public async Task<ApiResponse<FaceInfoModel>> Get([FromBody] QueryPersonRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
             var prefix = ResolvePrefix(request.PersonType);
 
             string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
-            var face = QueryAccessInfo.QueryFace(machine.lLoginID, szUserId, machine.MachineSN);
+            var result = await _operations.QueryFaceAsync(machine, szUserId, cancellationToken);
+
+            if (!result.Success)
+            {
+                throw new DahuaApiException(result.Message ?? "查询失败", StatusCodes.Status502BadGateway);
+            }
+
+            var face = result.Data;
 
             return ApiResponse<FaceInfoModel>.Ok(
                 face,
@@ -87,14 +98,20 @@ namespace DahuaMachineDocking.WebApi.Controllers
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "image/jpeg")]
         [ProducesResponseType(typeof(ApiResponse<object?>), StatusCodes.Status400BadRequest, "application/json")]
         [ProducesResponseType(typeof(ApiResponse<object?>), StatusCodes.Status404NotFound, "application/json")]
-        public IActionResult Download([FromBody] QueryPersonRequest request)
+        public async Task<IActionResult> Download([FromBody] QueryPersonRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
             var prefix = ResolvePrefix(request.PersonType);
 
             string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
-            var photo = QueryAccessInfo.QueryFacePhoto(
-                machine.lLoginID, szUserId, machine.MachineSN, request.PersonType, request.PersonId);
+            var result = await _operations.QueryFacePhotoAsync(machine, szUserId, request.PersonType, request.PersonId, cancellationToken);
+
+            if (!result.Success)
+            {
+                throw new DahuaApiException(result.Message ?? "查询失败", StatusCodes.Status502BadGateway);
+            }
+
+            var photo = result.Data;
 
             if (photo.Exists && photo.Photo.Length > 0)
             {

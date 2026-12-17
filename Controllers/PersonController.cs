@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
@@ -18,15 +19,18 @@ namespace DahuaMachineDocking.WebApi.Controllers
     public sealed class PersonController : DeviceApiControllerBase
     {
         private readonly DeviceOpsOptions _deviceOpsOptions;
+        private readonly IDeviceOperations _operations;
 
         public PersonController(
             DeviceManager devices,
             Settings settings,
             DeviceTaskQueue tasks,
-            DeviceOpsOptions deviceOpsOptions)
+            DeviceOpsOptions deviceOpsOptions,
+            IDeviceOperations operations)
             : base(devices, settings, tasks)
         {
             _deviceOpsOptions = deviceOpsOptions;
+            _operations = operations;
         }
 
         /// <summary>
@@ -60,14 +64,20 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
         /// <summary>查看设备上指定人员的详情（同步返回，不入任务队列）。</summary>
         [HttpPost("get")]
-        public ApiResponse<PersonInfoModel> Get([FromBody] QueryPersonRequest request)
+        public async Task<ApiResponse<PersonInfoModel>> Get([FromBody] QueryPersonRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
             var prefix = ResolvePrefix(request.PersonType);
 
             string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
-            var person = QueryAccessInfo.QueryPerson(
-                machine.lLoginID, szUserId, machine.MachineSN, request.PersonType, request.PersonId);
+            var result = await _operations.QueryPersonAsync(machine, szUserId, request.PersonType, request.PersonId, cancellationToken);
+
+            if (!result.Success)
+            {
+                throw new DahuaApiException(result.Message ?? "查询失败", StatusCodes.Status502BadGateway);
+            }
+
+            var person = result.Data;
 
             return person.Exists
                 ? ApiResponse<PersonInfoModel>.Ok(person, "查询成功")
@@ -89,17 +99,24 @@ namespace DahuaMachineDocking.WebApi.Controllers
         /// </summary>
         /// <param name="request">查询条件（设备标识 DeviceSn 必填，其余可选）</param>
         [HttpPost("search")]
-        public ApiResponse<PersonListResult> SearchAsync([FromBody] QueryPersonListRequest request)
+        public async Task<ApiResponse<PersonListResult>> SearchAsync([FromBody] QueryPersonListRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
 
-            var result = QueryAccessInfo.QueryPersonPage(machine.lLoginID, request);
+            var result = await _operations.QueryPersonPageAsync(machine, request, cancellationToken);
 
-            string message = result.Truncated
+            if (!result.Success)
+            {
+                throw new DahuaApiException(result.Message ?? "查询失败", StatusCodes.Status502BadGateway);
+            }
+
+            var data = result.Data;
+
+            string message = data.Truncated
                 ? $"查询成功，但设备人数超过扫描上限：本次只扫描了前 {request.MaxScanCount} 条"
-                : $"查询成功，共 {result.Total} 条";
+                : $"查询成功，共 {data.Total} 条";
 
-            return ApiResponse<PersonListResult>.Ok(result, message);
+            return ApiResponse<PersonListResult>.Ok(data, message);
         }
 
         /// <summary>

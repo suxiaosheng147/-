@@ -44,9 +44,12 @@ eventId = {设备标识}_{人员}_{yyyyMMddHHmmss}
 说明：
 - **认证方式以大华 `emOpenMethod` 为准**，不再用"有没有抓拍图"猜测；
   报文里同时输出 `ExtEventOpenMethod`（码值）+ `ExtEventOpenMethodName`（中文，如"人脸识别开门"/"密码开门"/"远程开门"）。
-- 平台次类型 `Minor` 只表达"人脸 `75` / 非人脸 `1`"两类（下游按它筛选），失败由 `ExtEventResult` 表达
-  
-- 对账 / 手工补录通道没有 `emOpenMethod`，退回按 `eventType` 推断（`196893`→`face`/75，否则 `card`/1），与改造前一致。
+- 平台次类型 `Minor`（门禁事件）直接取大华 `emOpenMethod` 原值：
+  `16` 人脸 / `2` 刷卡 / `1` 密码 / `7` 指纹 / `15` 二维码 / `18` 人脸+身份证 …
+  （完整码表见 `AccessControlOpenMethods`），比粗粒度的 75/1 更细；失败由 `ExtEventResult` 表达；
+  查询接口另给 `minorName` 中文名。
+- 对账 / 手工补录通道没有 `emOpenMethod`，退回按 `eventType` 推断（`196893`→`16` 人脸，否则 `2` 刷卡）。
+  转发白名单对老数据里的 `75`/`1` 旧码仍兼容（`75`→人脸 / `1`→刷卡）。
 - `eventType` 码保持 `196893` / `198914`（表示认证方式，下游按它幂等）。
 - 查询接口 `eventTypeName`：人脸成功=人脸认证通过、刷卡成功=合法卡比对通过、
   密码/指纹/二维码/远程等=大华开门方式名、失败=人脸认证失败 / 刷卡认证失败 / 认证失败

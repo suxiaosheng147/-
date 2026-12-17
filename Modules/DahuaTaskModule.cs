@@ -1,4 +1,5 @@
 using DahuaMachineDocking.WebApi.Data;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
 using DahuaMachineDocking.WebApi.Services.PlatformSync;
@@ -55,6 +56,9 @@ namespace DahuaMachineDocking.WebApi.Modules
 
             // 队列模式：把入队封装注入静态访问点（SyncInformation / SyncAuthRuleInformation 是静态类）
             PlatformSyncQueueProvider.Initialize(scope.ServiceProvider.GetRequiredService<PlatformSyncQueue>());
+
+            // 门面收口：把 IDeviceOperations 注入静态访问点（SyncInformation / SyncAuthRuleInformation 是静态类）
+            DeviceOperationsProvider.Initialize(scope.ServiceProvider.GetRequiredService<IDeviceOperations>());
 
             LogHelper.Info($"任务存储已就绪：{options.ResolveProvider()}");
 

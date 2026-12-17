@@ -1,3 +1,4 @@
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
@@ -13,15 +14,18 @@ namespace DahuaMachineDocking.WebApi.Controllers
     public sealed class CardController : DeviceApiControllerBase
     {
         private readonly DeviceOpsOptions _deviceOpsOptions;
+        private readonly IDeviceOperations _operations;
 
         public CardController(
             DeviceManager devices,
             Settings settings,
             DeviceTaskQueue tasks,
-            DeviceOpsOptions deviceOpsOptions)
+            DeviceOpsOptions deviceOpsOptions,
+            IDeviceOperations operations)
             : base(devices, settings, tasks)
         {
             _deviceOpsOptions = deviceOpsOptions;
+            _operations = operations;
         }
 
         /// <summary>下发卡：把卡号绑定到指定人员，异步执行。</summary>
@@ -65,11 +69,18 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
         /// <summary>查看设备上的单张卡（同步返回，不入任务队列）。</summary>
         [HttpPost("get")]
-        public ApiResponse<CardInfoModel> Get([FromBody] QueryCardRequest request)
+        public async Task<ApiResponse<CardInfoModel>> Get([FromBody] QueryCardRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
 
-            var card = QueryAccessInfo.QueryCard(machine.lLoginID, request.CardId, machine.MachineSN);
+            var result = await _operations.QueryCardAsync(machine, request.CardId, cancellationToken);
+
+            if (!result.Success)
+            {
+                throw new DahuaApiException(result.Message ?? "查询失败", StatusCodes.Status502BadGateway);
+            }
+
+            var card = result.Data;
 
             return card.Exists
                 ? ApiResponse<CardInfoModel>.Ok(card, "查询成功")
@@ -78,11 +89,18 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
         /// <summary>查看设备上已有的全部卡。</summary>
         [HttpPost("list")]
-        public ApiResponse<CardListResult> List([FromBody] DeviceQueryRequest request)
+        public async Task<ApiResponse<CardListResult>> List([FromBody] DeviceQueryRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
 
-            var cards = QueryAccessInfo.QueryCardList(machine.lLoginID, machine.MachineSN, request.Take);
+            var result = await _operations.QueryCardListAsync(machine, request.Take, cancellationToken);
+
+            if (!result.Success)
+            {
+                throw new DahuaApiException(result.Message ?? "查询失败", StatusCodes.Status502BadGateway);
+            }
+
+            var cards = result.Data;
 
             return ApiResponse<CardListResult>.Ok(new CardListResult
             {

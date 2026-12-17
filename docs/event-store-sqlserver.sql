@@ -40,6 +40,8 @@ BEGIN
         [AttendanceState]   INT           NOT NULL,
 
         -- 平台运营字段
+        [Major]             INT           NOT NULL CONSTRAINT [DF_AcsEvents_Major] DEFAULT 0,  -- 事件主类型（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件）
+        [Minor]             INT           NOT NULL CONSTRAINT [DF_AcsEvents_Minor] DEFAULT 0,  -- 事件次类型（含义由 Major 决定）
         [EventSerialNo]     NVARCHAR(128) NULL,
         [EventType]         NVARCHAR(64)  NULL,
         [PayloadFormat]     NVARCHAR(16)  NOT NULL,
@@ -69,4 +71,16 @@ BEGIN
     CREATE INDEX        [IX_AcsEvents_UserId]           ON [AcsEvents] ([UserId] ASC);
     CREATE INDEX        [IX_AcsEvents_CardNo]           ON [AcsEvents] ([CardNo] ASC);
     CREATE INDEX        [IX_AcsEvents_ErrorCode]        ON [AcsEvents] ([ErrorCode] ASC);
+    CREATE INDEX        [IX_AcsEvents_Major_Minor]      ON [AcsEvents] ([Major] ASC, [Minor] ASC);
+END;
+
+-- 已有库升级（AutoCreate=false / 旧表）：IF OBJECT_ID 判断不会改老表，需手动补列
+IF OBJECT_ID(N'[AcsEvents]', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'[AcsEvents]', N'Major') IS NULL
+        ALTER TABLE [AcsEvents] ADD [Major] INT NOT NULL CONSTRAINT [DF_AcsEvents_Major] DEFAULT 0;
+    IF COL_LENGTH(N'[AcsEvents]', N'Minor') IS NULL
+        ALTER TABLE [AcsEvents] ADD [Minor] INT NOT NULL CONSTRAINT [DF_AcsEvents_Minor] DEFAULT 0;
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AcsEvents_Major_Minor' AND object_id = OBJECT_ID(N'[AcsEvents]'))
+        CREATE INDEX [IX_AcsEvents_Major_Minor] ON [AcsEvents] ([Major] ASC, [Minor] ASC);
 END;

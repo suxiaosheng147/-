@@ -25,6 +25,12 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         /// <summary>按开门操作码精确匹配（<c>nErrorCode</c>）</summary>
         public int? ErrorCode { get; set; }
 
+        /// <summary>按事件主类型精确匹配（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件）</summary>
+        public int? Major { get; set; }
+
+        /// <summary>按事件次类型精确匹配</summary>
+        public int? Minor { get; set; }
+
         /// <summary>按业务事件类型码模糊匹配（196893 / 198914 …）</summary>
         public string? EventType { get; set; }
 
@@ -86,11 +92,16 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         /// <summary>本次新增的去重键（供消费端判断是否转发）</summary>
         public HashSet<string>? InsertedKeys { get; }
 
-        public AcsEventWriteResult(int inserted, int skipped, bool failed, string? error = null, HashSet<string>? insertedKeys = null)
+        /// <param name="inserted">真正新增入库条数</param>
+        /// <param name="skipped">重复跳过条数</param>
+        /// <param name="success">本次写入是否整体成功（<c>true</c>=成功 / <c>false</c>=失败）</param>
+        /// <param name="error">失败原因</param>
+        /// <param name="insertedKeys">本次新增的去重键集合</param>
+        public AcsEventWriteResult(int inserted, int skipped, bool success, string? error = null, HashSet<string>? insertedKeys = null)
         {
             Inserted = inserted;
             Skipped = skipped;
-            Failed = failed;
+            Failed = !success;
             Error = error;
             InsertedKeys = insertedKeys;
         }
@@ -156,6 +167,12 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
 
         /// <summary>按进出方向分布（<c>emEventType</c>）</summary>
         public List<AcsEventFacetItem> Directions { get; init; } = new();
+
+        /// <summary>按事件主类型分布</summary>
+        public List<AcsEventFacetItem> Majors { get; init; } = new();
+
+        /// <summary>按事件次类型分布</summary>
+        public List<AcsEventFacetItem> Minors { get; init; } = new();
 
         /// <summary>按开门操作码分布（仅失败事件）</summary>
         public List<AcsEventFacetItem> ErrorCodes { get; init; } = new();
@@ -251,6 +268,18 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
 
         #region 平台运营字段
 
+        /// <summary>事件主类型（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件；0 未分类）</summary>
+        public int Major { get; init; }
+
+        /// <summary>事件主类型中文名</summary>
+        public string? MajorName { get; init; }
+
+        /// <summary>事件次类型（门禁事件：成功=开门方式 emOpenMethod，失败=错误码 nErrorCode；报警为报警类型码）</summary>
+        public int Minor { get; init; }
+
+        /// <summary>事件次类型中文名（门禁事件：成功按开门方式、失败按错误码解释；其它主类型为 null）</summary>
+        public string? MinorName { get; init; }
+
         /// <summary>业务事件编号（= 下游 <c>eventId</c>）</summary>
         public string? EventSerialNo { get; init; }
 
@@ -324,6 +353,15 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
                 SnapFlagMask = record.SnapFlagMask,
                 AttendanceState = record.AttendanceState,
 
+                Major = record.Major,
+                MajorName = AcsEventTypeDictionary.DescribeMajor(record.Major),
+                Minor = record.Minor,
+                // 门禁事件：成功时 Minor 是开门方式，失败时是错误码；按 Status 选对应码表解释
+                MinorName = record.Major == 5
+                    ? (record.Status
+                        ? AccessControlOpenMethods.Describe(record.Minor)
+                        : AccessControlErrorCodes.Describe(record.Minor))
+                    : null,
                 EventSerialNo = record.EventSerialNo,
                 EventType = record.EventType,
                 // 业务码 196893 按"认证方式=人脸"编出来，失败事件也用它（下游协议不变），
@@ -450,6 +488,12 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
 
         /// <summary>开门操作码（<c>nErrorCode</c>）</summary>
         public int? ErrorCode { get; set; }
+
+        /// <summary>事件主类型（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件；缺省 5）</summary>
+        public int? Major { get; set; }
+
+        /// <summary>事件次类型（门禁事件为大华 emOpenMethod 原值如 16 人脸 / 2 刷卡；缺省按开门方式推断）</summary>
+        public int? Minor { get; set; }
 
         /// <summary>业务事件码（196893 / 198914）</summary>
         public string? EventType { get; set; }

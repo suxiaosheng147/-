@@ -1,4 +1,4 @@
-using DaHuaMachineDocking.Distribute;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -17,12 +17,17 @@ namespace DahuaMachineDocking.WebApi.Controllers
     [Route("api/access-control/events")]
     public sealed class AttendanceController : DeviceApiControllerBase
     {
-        public AttendanceController(DeviceManager devices, Settings settings, DeviceTaskQueue tasks)
-            : base(devices, settings, tasks) { }
+        private readonly IDeviceOperations _operations;
+
+        public AttendanceController(DeviceManager devices, Settings settings, DeviceTaskQueue tasks, IDeviceOperations operations)
+            : base(devices, settings, tasks)
+        {
+            _operations = operations;
+        }
 
         /// <summary>查询指定设备的门禁（考勤）记录</summary>
         [HttpPost("search")]
-        public ApiResponse<AttendanceQueryResult> Query(
+        public async Task<ApiResponse<AttendanceQueryResult>> Query(
             [FromBody] QueryAttendanceRequest request,
             CancellationToken cancellationToken)
         {
@@ -33,14 +38,14 @@ namespace DahuaMachineDocking.WebApi.Controllers
                 throw new DahuaApiException("结束时间必须大于开始时间", StatusCodes.Status400BadRequest);
             }
 
-            var records = QueryDoorRecord.Query(
-                machine.lLoginID,
-                request.StartTime,
-                request.EndTime,
-                Settings.PicturePath,
-                Settings.PictureUrl);
+            var result = await _operations.QueryDoorRecordsAsync(machine, request.StartTime, request.EndTime, cancellationToken);
 
-            records ??= new List<Events>();
+            if (!result.Success)
+            {
+                throw new DahuaApiException(result.Message ?? "门禁记录查询失败", StatusCodes.Status502BadGateway);
+            }
+
+            var records = result.Data ?? new List<Events>();
 
             return ApiResponse<AttendanceQueryResult>.Ok(new AttendanceQueryResult
             {

@@ -1,4 +1,5 @@
 using NetSDKCS;
+using DahuaMachineDocking.WebApi.DeviceOps;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -38,7 +39,6 @@ namespace DaHuaMachineDocking.Distribute
         private const int HOLIDAY_DOOR_MAX = 64;
 
 
-        private static Time time = new ();
 
         private static NET_CFG_ACCESS_TIMESCHEDULE_INFO timeSchedule = new ();
 
@@ -234,8 +234,8 @@ namespace DaHuaMachineDocking.Distribute
 
                     dayList.Add(new
                     {
-                        week = ToWeekCode(week),
-                        weekName = ToWeekName(week),
+                        week = DevicePolicy.ToDeviceWeekCode(week),
+                        weekName = DevicePolicy.ToWeekName(week),
                         timeSections = sectionList
                     });
                 }
@@ -281,8 +281,8 @@ namespace DaHuaMachineDocking.Distribute
 
                         timePeriodList.Add(new
                         {
-                            week = ToWeekCode(week),
-                            weekName = ToWeekName(week),
+                            week = DevicePolicy.ToDeviceWeekCode(week),
+                            weekName = DevicePolicy.ToWeekName(week),
                             index = slot + 1,
                             enable = sections[index].dwRecordMask == 1,
                             begin = $"{sections[index].nBeginHour:D2}:{sections[index].nBeginMin:D2}",
@@ -305,41 +305,7 @@ namespace DaHuaMachineDocking.Distribute
             }
         }
 
-        /// <summary>
-        /// 把设备 stuTime 下标 / 4 得到的星期序号转换为平台口径的 Week 值（与 TimePeriod.Week 一致）
-        /// </summary>
-        private static int ToWeekCode(int week)
-        {
-            return week switch
-            {
-                0 => 6, // 星期天
-                1 => 0, // 星期一
-                2 => 1, // 星期二
-                3 => 2, // 星期三
-                4 => 3, // 星期四
-                5 => 4, // 星期五
-                6 => 5, // 星期六
-                _ => week
-            };
-        }
 
-        /// <summary>
-        /// 星期序号（0=星期天，1=星期一 … 6=星期六）转中文名称
-        /// </summary>
-        private static string ToWeekName(int week)
-        {
-            return week switch
-            {
-                0 => "星期天",
-                1 => "星期一",
-                2 => "星期二",
-                3 => "星期三",
-                4 => "星期四",
-                5 => "星期五",
-                6 => "星期六",
-                _ => string.Empty
-            };
-        }
         /// <summary>
         /// 设置门禁时间
         /// </summary>
@@ -350,28 +316,28 @@ namespace DaHuaMachineDocking.Distribute
         private static bool SetTime(DoorData item, int week)
         {
             timeSchedule.stuTime[week * 4].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4].nBeginHour = ReadTime(item.fromTime1, item.toTime1).startHour;
-            timeSchedule.stuTime[week * 4].nBeginMin = ReadTime(item.fromTime1, item.toTime1).startMin;
-            timeSchedule.stuTime[week * 4].nEndHour = ReadTime(item.fromTime1, item.toTime1).endHour;
-            timeSchedule.stuTime[week * 4].nEndMin = ReadTime(item.fromTime1, item.toTime1).endMin;
+            timeSchedule.stuTime[week * 4].nBeginHour = DevicePolicy.ReadTime(item.fromTime1, item.toTime1).startHour;
+            timeSchedule.stuTime[week * 4].nBeginMin = DevicePolicy.ReadTime(item.fromTime1, item.toTime1).startMin;
+            timeSchedule.stuTime[week * 4].nEndHour = DevicePolicy.ReadTime(item.fromTime1, item.toTime1).endHour;
+            timeSchedule.stuTime[week * 4].nEndMin = DevicePolicy.ReadTime(item.fromTime1, item.toTime1).endMin;
 
             timeSchedule.stuTime[week * 4 + 1].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4 + 1].nBeginHour = ReadTime(item.fromTime2, item.toTime2).startHour;
-            timeSchedule.stuTime[week * 4 + 1].nBeginMin = ReadTime(item.fromTime2, item.toTime2).startMin;
-            timeSchedule.stuTime[week * 4 + 1].nEndHour = ReadTime(item.fromTime2, item.toTime2).endHour;
-            timeSchedule.stuTime[week * 4 + 1].nEndMin = ReadTime(item.fromTime2, item.toTime2).endMin;
+            timeSchedule.stuTime[week * 4 + 1].nBeginHour = DevicePolicy.ReadTime(item.fromTime2, item.toTime2).startHour;
+            timeSchedule.stuTime[week * 4 + 1].nBeginMin = DevicePolicy.ReadTime(item.fromTime2, item.toTime2).startMin;
+            timeSchedule.stuTime[week * 4 + 1].nEndHour = DevicePolicy.ReadTime(item.fromTime2, item.toTime2).endHour;
+            timeSchedule.stuTime[week * 4 + 1].nEndMin = DevicePolicy.ReadTime(item.fromTime2, item.toTime2).endMin;
 
             timeSchedule.stuTime[week * 4 + 2].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4 + 2].nBeginHour = ReadTime(item.fromTime3, item.toTime3).startHour;
-            timeSchedule.stuTime[week * 4 + 2].nBeginMin = ReadTime(item.fromTime3, item.toTime3).startMin;
-            timeSchedule.stuTime[week * 4 + 2].nEndHour = ReadTime(item.fromTime3, item.toTime3).endHour;
-            timeSchedule.stuTime[week * 4 + 2].nEndMin = ReadTime(item.fromTime3, item.toTime3).endMin;
+            timeSchedule.stuTime[week * 4 + 2].nBeginHour = DevicePolicy.ReadTime(item.fromTime3, item.toTime3).startHour;
+            timeSchedule.stuTime[week * 4 + 2].nBeginMin = DevicePolicy.ReadTime(item.fromTime3, item.toTime3).startMin;
+            timeSchedule.stuTime[week * 4 + 2].nEndHour = DevicePolicy.ReadTime(item.fromTime3, item.toTime3).endHour;
+            timeSchedule.stuTime[week * 4 + 2].nEndMin = DevicePolicy.ReadTime(item.fromTime3, item.toTime3).endMin;
 
             timeSchedule.stuTime[week * 4 + 3].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4 + 3].nBeginHour = ReadTime(item.fromTime4, item.toTime4).startHour;
-            timeSchedule.stuTime[week * 4 + 3].nBeginMin = ReadTime(item.fromTime4, item.toTime4).startMin;
-            timeSchedule.stuTime[week * 4 + 3].nEndHour = ReadTime(item.fromTime4, item.toTime4).endHour;
-            timeSchedule.stuTime[week * 4 + 3].nEndMin = ReadTime(item.fromTime4, item.toTime4).endMin;
+            timeSchedule.stuTime[week * 4 + 3].nBeginHour = DevicePolicy.ReadTime(item.fromTime4, item.toTime4).startHour;
+            timeSchedule.stuTime[week * 4 + 3].nBeginMin = DevicePolicy.ReadTime(item.fromTime4, item.toTime4).startMin;
+            timeSchedule.stuTime[week * 4 + 3].nEndHour = DevicePolicy.ReadTime(item.fromTime4, item.toTime4).endHour;
+            timeSchedule.stuTime[week * 4 + 3].nEndMin = DevicePolicy.ReadTime(item.fromTime4, item.toTime4).endMin;
             return true;
         }
         /// <summary>
@@ -422,55 +388,35 @@ namespace DaHuaMachineDocking.Distribute
             }
 
             timeSchedule.stuTime[week * 4].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4].nBeginHour = ReadTime(item.FromTime1, item.ToTime1).startHour;
+            timeSchedule.stuTime[week * 4].nBeginHour = DevicePolicy.ReadTime(item.FromTime1, item.ToTime1).startHour;
 
 
 
 
             timeSchedule.stuTime[week * 4].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4].nBeginHour = ReadTime(item.FromTime1, item.ToTime1).startHour;
-            timeSchedule.stuTime[week * 4].nBeginMin = ReadTime(item.FromTime1, item.ToTime1).startMin;
-            timeSchedule.stuTime[week * 4].nEndHour = ReadTime(item.FromTime1, item.ToTime1).endHour;
-            timeSchedule.stuTime[week * 4].nEndMin = ReadTime(item.FromTime1, item.ToTime1).endMin;
+            timeSchedule.stuTime[week * 4].nBeginHour = DevicePolicy.ReadTime(item.FromTime1, item.ToTime1).startHour;
+            timeSchedule.stuTime[week * 4].nBeginMin = DevicePolicy.ReadTime(item.FromTime1, item.ToTime1).startMin;
+            timeSchedule.stuTime[week * 4].nEndHour = DevicePolicy.ReadTime(item.FromTime1, item.ToTime1).endHour;
+            timeSchedule.stuTime[week * 4].nEndMin = DevicePolicy.ReadTime(item.FromTime1, item.ToTime1).endMin;
 
             timeSchedule.stuTime[week * 4 + 1].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4 + 1].nBeginHour = ReadTime(item.FromTime2, item.ToTime2).startHour;
-            timeSchedule.stuTime[week * 4 + 1].nBeginMin = ReadTime(item.FromTime2, item.ToTime2).startMin;
-            timeSchedule.stuTime[week * 4 + 1].nEndHour = ReadTime(item.FromTime2, item.ToTime2).endHour;
-            timeSchedule.stuTime[week * 4 + 1].nEndMin = ReadTime(item.FromTime2, item.ToTime2).endMin;
+            timeSchedule.stuTime[week * 4 + 1].nBeginHour = DevicePolicy.ReadTime(item.FromTime2, item.ToTime2).startHour;
+            timeSchedule.stuTime[week * 4 + 1].nBeginMin = DevicePolicy.ReadTime(item.FromTime2, item.ToTime2).startMin;
+            timeSchedule.stuTime[week * 4 + 1].nEndHour = DevicePolicy.ReadTime(item.FromTime2, item.ToTime2).endHour;
+            timeSchedule.stuTime[week * 4 + 1].nEndMin = DevicePolicy.ReadTime(item.FromTime2, item.ToTime2).endMin;
 
             timeSchedule.stuTime[week * 4 + 2].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4 + 2].nBeginHour = ReadTime(item.FromTime3, item.ToTime3).startHour;
-            timeSchedule.stuTime[week * 4 + 2].nBeginMin = ReadTime(item.FromTime3, item.ToTime3).startMin;
-            timeSchedule.stuTime[week * 4 + 2].nEndHour = ReadTime(item.FromTime3, item.ToTime3).endHour;
-            timeSchedule.stuTime[week * 4 + 2].nEndMin = ReadTime(item.FromTime3, item.ToTime3).endMin;
+            timeSchedule.stuTime[week * 4 + 2].nBeginHour = DevicePolicy.ReadTime(item.FromTime3, item.ToTime3).startHour;
+            timeSchedule.stuTime[week * 4 + 2].nBeginMin = DevicePolicy.ReadTime(item.FromTime3, item.ToTime3).startMin;
+            timeSchedule.stuTime[week * 4 + 2].nEndHour = DevicePolicy.ReadTime(item.FromTime3, item.ToTime3).endHour;
+            timeSchedule.stuTime[week * 4 + 2].nEndMin = DevicePolicy.ReadTime(item.FromTime3, item.ToTime3).endMin;
 
             timeSchedule.stuTime[week * 4 + 3].dwRecordMask = 1;
-            timeSchedule.stuTime[week * 4 + 3].nBeginHour = ReadTime(item.FromTime4, item.ToTime4).startHour;
-            timeSchedule.stuTime[week * 4 + 3].nBeginMin = ReadTime(item.FromTime4, item.ToTime4).startMin;
-            timeSchedule.stuTime[week * 4 + 3].nEndHour = ReadTime(item.FromTime4, item.ToTime4).endHour;
-            timeSchedule.stuTime[week * 4 + 3].nEndMin = ReadTime(item.FromTime4, item.ToTime4).endMin;
+            timeSchedule.stuTime[week * 4 + 3].nBeginHour = DevicePolicy.ReadTime(item.FromTime4, item.ToTime4).startHour;
+            timeSchedule.stuTime[week * 4 + 3].nBeginMin = DevicePolicy.ReadTime(item.FromTime4, item.ToTime4).startMin;
+            timeSchedule.stuTime[week * 4 + 3].nEndHour = DevicePolicy.ReadTime(item.FromTime4, item.ToTime4).endHour;
+            timeSchedule.stuTime[week * 4 + 3].nEndMin = DevicePolicy.ReadTime(item.FromTime4, item.ToTime4).endMin;
             return true;
-        }
-        public static Time ReadTime(string fromTime, string toTime)
-        {
-            if (!string.IsNullOrEmpty(fromTime) && !string.IsNullOrEmpty(toTime))
-            {
-                var fromTime1 = fromTime.Split(':').Select(w => int.Parse(w)).ToArray();
-                var toTime1 = toTime.Split(':').Select(w => int.Parse(w)).ToArray();
-                time.startHour = fromTime1[0];
-                time.startMin = fromTime1[1];
-                time.endHour = toTime1[0];
-                time.endMin = toTime1[1];
-            }
-            else
-            {
-                time.startHour = 0;
-                time.startMin = 0;
-                time.endHour = 0;
-                time.endMin = 0;
-            }
-            return time;
         }
 
         private static bool SetConfig(IntPtr loginID,int groupID, out string error)
@@ -818,8 +764,8 @@ namespace DaHuaMachineDocking.Distribute
 
             var section = new NET_TSECT { bEnable = 0 };
 
-            if (TryParseTime(fromTime, out int beginHour, out int beginMin, out int beginSec)
-                && TryParseTime(toTime, out int endHour, out int endMin, out int endSec))
+            if (DevicePolicy.TryParseTimeLoose(fromTime, out int beginHour, out int beginMin, out int beginSec)
+                && DevicePolicy.TryParseTimeLoose(toTime, out int endHour, out int endMin, out int endSec))
             {
                 section.bEnable = 1;
                 section.iBeginHour = beginHour;
@@ -833,34 +779,6 @@ namespace DaHuaMachineDocking.Distribute
             sections[index] = section;
         }
 
-        /// <summary>
-        /// 解析“时:分”或“时:分:秒”格式时间
-        /// </summary>
-        private static bool TryParseTime(string value, out int hour, out int min, out int sec)
-        {
-            hour = 0;
-            min = 0;
-            sec = 0;
-
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return false;
-            }
-
-            var parts = value.Split(':');
-            if (parts.Length < 2
-                || !int.TryParse(parts[0], out hour)
-                || !int.TryParse(parts[1], out min))
-            {
-                return false;
-            }
-
-            if (parts.Length > 2)
-            {
-                int.TryParse(parts[2], out sec);
-            }
-            return true;
-        }
 
         /// <summary>
         /// 把“2017-01-01T 00:00:00”之类的日期字符串转换为 NET_TIME
@@ -916,7 +834,7 @@ namespace DaHuaMachineDocking.Distribute
     /// <summary>
     /// 周计划（模板 + 时间段）下发明细，用于回填 OperationDoorResult
     /// </summary>
-    internal class DoorIssueDetail
+    public class DoorIssueDetail
     {
         /// <summary>下发是否成功</summary>
         public bool Success { get; set; }
@@ -940,7 +858,7 @@ namespace DaHuaMachineDocking.Distribute
     /// <summary>
     /// 假日组下发明细（含组内各假日计划的下发明细）
     /// </summary>
-    internal class HolidayIssueDetail : DoorIssueDetail
+    public class HolidayIssueDetail : DoorIssueDetail
     {
         /// <summary>假日分组编号</summary>
         public string HolidayGroupNo { get; set; } = string.Empty;
@@ -952,7 +870,7 @@ namespace DaHuaMachineDocking.Distribute
     /// <summary>
     /// 假日计划下发明细（时间段 + 生效门）
     /// </summary>
-    internal class HolidayPlanIssueDetail : DoorIssueDetail
+    public class HolidayPlanIssueDetail : DoorIssueDetail
     {
         /// <summary>假日计划编号</summary>
         public string HolidayPlanNo { get; set; } = string.Empty;

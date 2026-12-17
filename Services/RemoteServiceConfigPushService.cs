@@ -93,7 +93,7 @@ namespace DahuaMachineDocking.WebApi.Services
 
             // 只上报在线设备：离线设备平台拿不到也没用，且会把整轮拖长
             var online = _devices.Snapshot()
-                .Where(machine => machine.lLoginID != IntPtr.Zero)
+                .Where(machine => _devices.IsOnline(machine.MachineSN))
                 .ToList();
 
             if (online.Count == 0)

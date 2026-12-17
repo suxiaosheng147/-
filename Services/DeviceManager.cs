@@ -30,12 +30,18 @@ namespace DahuaMachineDocking.WebApi.Services
         /// </summary>
         private readonly ConcurrentDictionary<IntPtr, string> _loginIndex = new();
 
+        /// <summary>
+        /// 设备标识（MachineSN） → 登录句柄（lLoginID）
+        /// 句柄唯一真源，业务层不再接触 SDK 句柄，门面经 provider 实时读取
+        /// </summary>
+        private readonly ConcurrentDictionary<string, IntPtr> _loginIds = new(StringComparer.OrdinalIgnoreCase);
+
         #region 登记 / 注销
 
         /// <summary>
         /// 设备上线登记：写入设备池，并建立 loginID → deviceSn 的反向索引。
         /// </summary>
-        public void Register(im_machine machine)
+        public void Register(im_machine machine, IntPtr loginId)
         {
             if (machine == null || string.IsNullOrWhiteSpace(machine.MachineSN))
                 return;
@@ -45,14 +51,15 @@ namespace DahuaMachineDocking.WebApi.Services
             Devices[sn] = machine;
             DeviceTasks.TryAdd(sn, new CancellationTokenSource());
 
-            if (machine.lLoginID != IntPtr.Zero)
+            if (loginId != IntPtr.Zero)
             {
-                _loginIndex[machine.lLoginID] = sn;
+                _loginIds[sn] = loginId;
+                _loginIndex[loginId] = sn;
             }
         }
 
         /// <summary>
-        /// 设备下线登记：清掉反向索引与后台任务令牌，把登录句柄标记为失效，最后移出设备池。
+        /// 设备下线登记：清掉句柄、反向索引与后台任务令牌，最后移出设备池。
         /// 返回被移除的设备；设备不在池中时返回 null。
         /// </summary>
         public im_machine? Unregister(string? deviceSn)
@@ -64,10 +71,9 @@ namespace DahuaMachineDocking.WebApi.Services
             if (!Devices.TryRemove(sn, out var machine) || machine == null)
                 return null;
 
-            if (machine.lLoginID != IntPtr.Zero)
+            if (_loginIds.TryRemove(sn, out var loginId) && loginId != IntPtr.Zero)
             {
-                _loginIndex.TryRemove(machine.lLoginID, out _);
-                machine.lLoginID = IntPtr.Zero;   // 标记句柄已失效
+                _loginIndex.TryRemove(loginId, out _);
             }
 
             if (DeviceTasks.TryRemove(sn, out var cts))
@@ -118,6 +124,7 @@ namespace DahuaMachineDocking.WebApi.Services
         public void ClearAll()
         {
             _loginIndex.Clear();
+            _loginIds.Clear();
             Devices.Clear();
             DeviceTasks.Clear();
         }
@@ -125,6 +132,18 @@ namespace DahuaMachineDocking.WebApi.Services
         #endregion
 
         #region 查询
+
+        /// <summary>
+        /// 按设备标识取登录句柄（设备不在线或句柄无效时返回 false）
+        /// </summary>
+        public bool TryGetLoginId(string? deviceSn, out IntPtr loginId)
+        {
+            loginId = IntPtr.Zero;
+            if (string.IsNullOrWhiteSpace(deviceSn))
+                return false;
+
+            return _loginIds.TryGetValue(deviceSn.Trim(), out loginId) && loginId != IntPtr.Zero;
+        }
 
         /// <summary>
         /// 按设备标识取在线设备
@@ -135,7 +154,8 @@ namespace DahuaMachineDocking.WebApi.Services
             if (string.IsNullOrWhiteSpace(deviceSn))
                 return false;
 
-            if (Devices.TryGetValue(deviceSn.Trim(), out var found) && found != null && found.lLoginID != IntPtr.Zero)
+            string sn = deviceSn.Trim();
+            if (Devices.TryGetValue(sn, out var found) && found != null && TryGetLoginId(sn, out _))
             {
                 machine = found;
                 return true;
@@ -192,7 +212,7 @@ namespace DahuaMachineDocking.WebApi.Services
                 return false;
             }
 
-            if (found.lLoginID == IntPtr.Zero)
+            if (!TryGetLoginId(sn, out _))
             {
                 reason = $"设备登录句柄已失效（可能刚掉线）：{sn}";
                 return false;

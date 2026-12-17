@@ -31,6 +31,17 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
             new(2, "出", "direction"),
         };
 
+        /// <summary>事件主类型（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件）</summary>
+        public static readonly IReadOnlyList<AcsEventTypeItem> Majors = new List<AcsEventTypeItem>
+        {
+            new(0, "未分类", "major"),
+            new(1, "报警", "major"),
+            new(2, "异常", "major"),
+            new(3, "操作", "major"),
+            new(4, "事件（报警主机）", "major"),
+            new(5, "门禁事件", "major"),
+        };
+
         /// <summary>按业务事件码取名称</summary>
         public static string? DescribeEventType(string? code)
         {
@@ -46,11 +57,16 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         public static string? DescribeDirection(int direction)
             => Directions.FirstOrDefault(item => item.Code == direction)?.Name;
 
+        /// <summary>按事件主类型取名称（1 报警 / 2 异常 / 3 操作 / 4 事件（报警主机）/ 5 门禁事件）</summary>
+        public static string? DescribeMajor(int major)
+            => Majors.FirstOrDefault(item => item.Code == major)?.Name;
+
         /// <summary>生成对外字典（业务码 + 大华枚举码表，便于一次拉取）</summary>
         public static object Snapshot() => new
         {
             eventTypes = EventTypes,
             directions = Directions,
+            majors = Majors,
             openMethods = AccessControlOpenMethods.Snapshot(),
             errorCodes = AccessControlErrorCodes.Snapshot(),
         };

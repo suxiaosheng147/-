@@ -113,6 +113,7 @@ namespace DaHuaMachineDocking.Distribute
                 var condition = new NET_FIND_NET_RECORD_ACCESS_ALARMRECORD_INFO_CONDITION
                 {
                     dwSize = (uint)Marshal.SizeOf(typeof(NET_FIND_NET_RECORD_ACCESS_ALARMRECORD_INFO_CONDITION)),
+                    // 实测设备按北京时间匹配 NET_TIME 查询条件，原样下发
                     stStartTime = NET_TIME.FromDateTime(startTime),
                     stEndTime = NET_TIME.FromDateTime(endTime),
                 };
@@ -342,12 +343,18 @@ namespace DaHuaMachineDocking.Distribute
 
         #region 内部工具
 
-        /// <summary>设备时间 → 本地时间；解析失败返回 <c>null</c>（不让一条脏记录打断整批）。</summary>
+        /// <summary>
+        /// 设备时间字段 → 平台时间；解析失败返回 <c>null</c>（不让一条脏记录打断整批）。
+        /// <para>
+        /// 实测报警记录 / 设备日志的 <c>stuTime</c> 本身就是本地时间（北京时间），
+        /// 不能再经 <c>DeviceTime.ToLocal(+8)</c>；否则入库时间会多 8 小时（例如当前 13:40 入库成 19:40）。
+        /// </para>
+        /// </summary>
         private static DateTime? ToLocalTime(NET_TIME time)
         {
             try
             {
-                return DeviceTime.ToLocal(time.ToDateTime());
+                return time.ToDateTime();
             }
             catch (Exception)
             {

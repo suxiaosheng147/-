@@ -69,7 +69,6 @@ namespace DaHuaMachineDocking
 
         public string Port { get; set; }
 
-        public IntPtr lLoginID { get; set; }
         /// <summary>
         /// 是否校验卡号，true：是，false：否
         /// </summary>
