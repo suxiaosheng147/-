@@ -30,8 +30,7 @@ namespace DahuaMachineDocking.WebApi.Options
         public string ClockMode { get; set; } = nameof(Options.DeviceClockMode.Auto);
 
         /// <summary>
-        /// NTP 服务器（例：<c>ntp.aliyun.com</c>）。留空时回退 <c>Settings:NtpServer</c>；
-        /// 都为空则直接用本机时间作为基准。
+        /// NTP 服务器（例：<c>ntp.aliyun.com</c>）。留空则直接用本机时间作为基准。
         /// </summary>
         public string? NtpServer { get; set; }
 

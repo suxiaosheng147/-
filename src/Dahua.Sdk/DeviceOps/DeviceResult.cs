@@ -96,22 +96,6 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
                 Message = message,
                 Error = DeviceError.Create(code, message, operation, rawError),
             };
-
-        /// <summary>
-        /// 从旧的 <c>(bool, string)</c> 形态转换：失败时按错误文本自动分类。
-        /// </summary>
-        public static DeviceResult FromLegacy(bool success, string? message, string? operation = null)
-        {
-            if (success)
-            {
-                return Ok(message);
-            }
-
-            var text = string.IsNullOrWhiteSpace(message) ? "设备操作失败（原因未知）" : message.Trim();
-            var code = SdkErrorCatalog.Classify(text);
-
-            return Fail(code, text, operation);
-        }
     }
 
     /// <summary>设备交互结果（带数据）。</summary>

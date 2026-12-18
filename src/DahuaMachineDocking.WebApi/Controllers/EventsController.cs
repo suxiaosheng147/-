@@ -65,11 +65,8 @@ namespace DahuaMachineDocking.WebApi.Controllers
             _logger = logger;
         }
 
-        /// <summary>图片 URL 前缀：优先事件库配置，其次沿用 Settings:PictureUrl。</summary>
-        private string? PictureUrlPrefix
-            => string.IsNullOrWhiteSpace(_storeOptions.PictureUrlPrefix)
-                ? _settings.PictureUrl
-                : _storeOptions.PictureUrlPrefix;
+        /// <summary>图片 URL 前缀（事件库配置 <c>Dahua:EventStore:PictureUrlPrefix</c>）。</summary>
+        private string? PictureUrlPrefix => _storeOptions.PictureUrlPrefix;
 
         /// <summary>事件管道状态（库状态；队列状态在 B‑2 接入后填充）。</summary>
         [HttpGet("status")]
@@ -252,7 +249,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
         /// <summary>
         /// 取平台落盘的抓拍图（只接受纯文件名，防目录穿越）。
-        /// 文件根目录为 <c>Settings:PicturePath</c>，按 <c>{设备}\{yyyyMMdd}\{文件名}</c> 递归查找。
+        /// 文件根目录为 <c>Dahua:Device:PicturePath</c>，按 <c>{设备}\{yyyyMMdd}\{文件名}</c> 递归查找。
         /// </summary>
         [HttpGet("pictures/{fileName}")]
         public IActionResult Picture(string fileName)

@@ -40,9 +40,8 @@ builder.Services.AddWindowsService(options =>
     options.ServiceName = "DahuaMachineDocking";
 });
 
-// 日志：全进程统一走 NLog（nlog.config）—— ILogger 与历史 LogHelper / Common.WriteFile*
-// 都进同一套 target，落盘布局见 nlog.config（业务日志按类分目录，宿主日志进 app.log）。
-// 模块内部会 ClearProviders() + AddNLogWeb()，并在 nlog.config 缺失时退回内置等价配置。
+// 日志：全进程统一走 NLog（nlog.config）—— 业务日志（ILogger 与 LogHelper）落 app.log，
+// SDK 原生日志单独落 sdk 目录。模块内部会 ClearProviders() + AddNLogWeb()。
 #region 模块注册（顺序即依赖顺序）
 
 // 配置与日志：无依赖，最先

@@ -10,8 +10,6 @@ namespace DahuaMachineDocking.WebApi.Services.Tasks
     ///
     /// <para>
     /// 配置节：<c>Dahua:TaskQueue</c>（<c>Provider</c> / <c>ConnectionString</c> / <c>DatabasePath</c>）。
-    /// 旧配置 <c>TaskStorage:*</c> 仍然可读（见 <see cref="AcsTaskQueueOptions.FromConfiguration"/>），
-    /// 升级现网时不需要改配置。
     /// </para>
     /// <para>
     /// 任务库、事件库（<c>Dahua:EventStore</c>）、鉴权库（<c>Dahua:ApiAuth</c>）是三套独立的数据库配置，
@@ -20,11 +18,8 @@ namespace DahuaMachineDocking.WebApi.Services.Tasks
     /// </summary>
     public static class DeviceTaskStoreRegistration
     {
-        /// <summary>全新部署时 SQLite 库的默认相对路径。</summary>
+        /// <summary>SQLite 库的默认相对路径。</summary>
         public const string DefaultSqlitePath = "./storage/dahua-tasks.db";
-
-        /// <summary>历史部署（旧 <c>TaskStorage</c> 配置）下 SQLite 库的位置：程序目录。</summary>
-        public const string LegacySqliteFileName = "dahua-tasks.db";
 
         /// <summary>注册任务库上下文工厂与配置单例。</summary>
         public static IServiceCollection AddDahuaTaskStore(this IServiceCollection services, IConfiguration configuration)
@@ -97,30 +92,15 @@ namespace DahuaMachineDocking.WebApi.Services.Tasks
         /// 解析 SQLite 库文件路径（绝对路径），并确保所在目录存在。
         ///
         /// <para>
-        /// 规则（按优先级）：
-        /// <list type="number">
-        /// <item>显式配置了 <c>DatabasePath</c> → 用它（相对程序目录解析）；</item>
-        /// <item>新路径 <c>./storage/dahua-tasks.db</c> 不存在、但程序目录下存在老的 <c>dahua-tasks.db</c>
-        ///       → <b>沿用老库</b>（升级后任务历史不会"消失"）；</item>
-        /// <item>其余 → 新路径 <c>./storage/dahua-tasks.db</c>。</item>
-        /// </list>
+        /// 显式配置了 <c>DatabasePath</c> → 用它（相对程序目录解析）；
+        /// 否则用默认路径 <c>./storage/dahua-tasks.db</c>。
         /// </para>
         /// </summary>
         public static string ResolveSqlitePath(AcsTaskQueueOptions options)
         {
-            string chosen;
-
-            if (!string.IsNullOrWhiteSpace(options.DatabasePath))
-            {
-                chosen = Path.GetFullPath(options.DatabasePath.Trim(), AppContext.BaseDirectory);
-            }
-            else
-            {
-                var newPath = Path.GetFullPath(DefaultSqlitePath, AppContext.BaseDirectory);
-                var legacyPath = Path.Combine(AppContext.BaseDirectory, LegacySqliteFileName);
-
-                chosen = !File.Exists(newPath) && File.Exists(legacyPath) ? legacyPath : newPath;
-            }
+            var chosen = !string.IsNullOrWhiteSpace(options.DatabasePath)
+                ? Path.GetFullPath(options.DatabasePath.Trim(), AppContext.BaseDirectory)
+                : Path.GetFullPath(DefaultSqlitePath, AppContext.BaseDirectory);
 
             var directory = Path.GetDirectoryName(chosen);
             if (!string.IsNullOrEmpty(directory))

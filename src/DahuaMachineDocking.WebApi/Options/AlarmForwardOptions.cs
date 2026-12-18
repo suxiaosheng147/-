@@ -16,9 +16,7 @@ namespace DahuaMachineDocking.WebApi.Options
     /// 由设备结果字段判定，与开门方式无关
     /// </para>
     /// <para>
-    /// <b>兼容</b>：<see cref="Targets"/> 留空时沿用改造前的单目标行为
-    /// （只投 <see cref="Targets"/>，留空则事件只入库、不外发），
-    /// 因此升级后不配本节也不会改变现网表现
+    /// <see cref="Targets"/> 留空时事件只入库、不外发。
     /// </para>
     /// </summary>
     public sealed class AlarmForwardOptions
@@ -36,8 +34,7 @@ namespace DahuaMachineDocking.WebApi.Options
         /// <c>Services/EventPipeline/AccessControlOpenMethods.cs</c>）
         /// <para>
         /// 常用值：<c>16</c> 人脸识别、<c>2</c> 刷卡、<c>1</c> 密码、<c>7</c> 指纹、<c>15</c> 二维码、<c>5</c> 远程、<c>6</c> 按钮；
-        /// 含人脸的组合方式（18/19/23/25/26/27）按人脸处理。<b>留空 = 不限制（全部方式都转发）</b>，
-        /// 与改造前的默认行为一致
+        /// 含人脸的组合方式（18/19/23/25/26/27）按人脸处理。<b>留空 = 不限制（全部方式都转发）</b>
         /// </para>
         /// </summary>
         public List<int>? OpenMethods { get; set; }

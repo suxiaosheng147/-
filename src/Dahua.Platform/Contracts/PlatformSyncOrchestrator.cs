@@ -15,20 +15,17 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
         private readonly PlatformCommandApplier _applier;
         private readonly IPlatformSyncQueue _queue;
         private readonly IDeviceOperations _operations;
-        private readonly ILogger<PlatformSyncOrchestrator> _logger;
 
         public PlatformSyncOrchestrator(
             IPlatformIntegration platform,
             PlatformCommandApplier applier,
             IPlatformSyncQueue queue,
-            IDeviceOperations operations,
-            ILogger<PlatformSyncOrchestrator> logger)
+            IDeviceOperations operations)
         {
             _platform = platform;
             _applier = applier;
             _queue = queue;
             _operations = operations;
-            _logger = logger;
         }
 
         /// <summary>对单台设备执行一轮平台同步</summary>
@@ -126,7 +123,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             {
                 if (cmd.AuthRuleProfile && cmd.Operation == PersonSyncOperation.Unknown)
                 {
-                    LogHelper.Warn($"设备{machine.MachineSN} 认证规则人员操作类型无效（Method={cmd.RawMethod}），已跳过");
+                    LogHelper.Platform.Warn($"设备{machine.MachineSN} 认证规则人员操作类型无效（Method={cmd.RawMethod}），已跳过");
                     continue;
                 }
 
@@ -266,7 +263,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
                 string action = reset ? "请假恢复" : "请假";
 
                 // 既有语义：请假入队失败只记日志，不立即回执失败
-                LogHelper.Warn($"设备{machine.MachineSN} {scope}{action}入队失败：{userId}（平台数据 {cmd.PlatformKey}）");
+                LogHelper.Platform.Warn($"设备{machine.MachineSN} {scope}{action}入队失败：{userId}（平台数据 {cmd.PlatformKey}）");
             }
         }
 

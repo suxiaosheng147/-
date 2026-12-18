@@ -20,17 +20,11 @@ namespace DahuaMachineDocking.WebApi.Options
     ///
     /// 与事件库（<c>Dahua:EventStore</c>）、鉴权库（<c>Dahua:ApiAuth</c>）各自独立选库，
     /// 三者可以分别落在不同的数据库里。
-    ///
-    /// 兼容：旧配置 <c>TaskStorage:Provider</c> / <c>TaskStorage:ConnectionString</c> 仍然可读
-    /// （新节没写时才回退），升级时不需要改现网配置。
     /// </summary>
     public sealed class AcsTaskQueueOptions
     {
         /// <summary>配置节名。</summary>
         public const string SectionName = "Dahua:TaskQueue";
-
-        /// <summary>旧配置节名（仅为兼容读取，不再写入）。</summary>
-        public const string LegacySectionName = "TaskStorage";
 
         /// <summary>是否启用任务库。</summary>
         public bool Enabled { get; set; } = true;
@@ -45,9 +39,7 @@ namespace DahuaMachineDocking.WebApi.Options
         public string ServerVersion { get; set; } = "8.0.36";
 
         /// <summary>
-        /// SQLite 库文件路径（相对程序目录）。留空时：
-        /// 检测到旧 <c>TaskStorage</c> 配置 → 沿用程序目录下的 <c>dahua-tasks.db</c>（老库位置不变）；
-        /// 全新部署 → <c>./storage/dahua-tasks.db</c>。
+        /// SQLite 库文件路径（相对程序目录）。留空时用 <c>./storage/dahua-tasks.db</c>。
         /// </summary>
         public string DatabasePath { get; set; } = string.Empty;
 
@@ -74,9 +66,7 @@ namespace DahuaMachineDocking.WebApi.Options
         /// <remarks>D 批次接管。</remarks>
         public int RetentionSweepHours { get; set; } = 1;
 
-        /// <summary>
-        /// 任务表最多保留条数（旧配置 <c>TaskQueue:MaxRetained</c>，超出后清理最旧的已结束任务）。
-        /// </summary>
+        /// <summary>任务表最多保留条数（超出后清理最旧的已结束任务）。</summary>
         public int MaxRetained { get; set; } = 5000;
 
         /// <summary>把配置里的 Provider 文本解析为枚举（无法识别时回退 SQLite）。</summary>
@@ -103,44 +93,8 @@ namespace DahuaMachineDocking.WebApi.Options
             return AcsTaskStoreProvider.Sqlite;
         }
 
-        /// <summary>
-        /// 从配置读取（<c>Dahua:TaskQueue</c> 优先，缺项回退旧 <c>TaskStorage</c> / <c>TaskQueue</c> 节）。
-        /// </summary>
+        /// <summary>从配置读取（<c>Dahua:TaskQueue</c> 节）。</summary>
         public static AcsTaskQueueOptions FromConfiguration(IConfiguration configuration)
-        {
-            var section = configuration.GetSection(SectionName);
-            var options = section.Get<AcsTaskQueueOptions>() ?? new AcsTaskQueueOptions();
-
-            // ---- 旧键兼容：新节没写时才回退，避免两处配置打架 ----
-            if (string.IsNullOrWhiteSpace(section[nameof(Provider)]))
-            {
-                var legacyProvider = configuration[$"{LegacySectionName}:Provider"];
-                if (!string.IsNullOrWhiteSpace(legacyProvider))
-                {
-                    options.Provider = legacyProvider;
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(options.ConnectionString))
-            {
-                var legacyConnection = configuration[$"{LegacySectionName}:ConnectionString"];
-                if (!string.IsNullOrWhiteSpace(legacyConnection))
-                {
-                    options.ConnectionString = legacyConnection;
-                }
-            }
-
-            if (!section.GetSection(nameof(MaxRetained)).Exists())
-            {
-                // 旧键：TaskQueue:MaxRetained
-                var legacyMax = configuration["TaskQueue:MaxRetained"];
-                if (int.TryParse(legacyMax, out var max) && max > 0)
-                {
-                    options.MaxRetained = max;
-                }
-            }
-
-            return options;
-        }
+            => configuration.GetSection(SectionName).Get<AcsTaskQueueOptions>() ?? new AcsTaskQueueOptions();
     }
 }

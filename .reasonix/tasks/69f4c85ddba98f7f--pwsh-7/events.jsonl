@@ -1,2 +1,0 @@
-{"sequence":1,"timestamp":"2026-12-11T16:48:01.5749194+08:00","event_type":"state_change","task_id":"69f4c85ddba98f7f--pwsh-7","session_id":"","state":"running","runtime_state":"alive"}
-{"sequence":2,"timestamp":"2026-12-11T16:51:45.5281383+08:00","event_type":"state_change","task_id":"69f4c85ddba98f7f--pwsh-7","session_id":"","state":"cancelled","runtime_state":"exited","error_code":"job_failed"}

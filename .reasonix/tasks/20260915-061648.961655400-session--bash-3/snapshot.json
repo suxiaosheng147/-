@@ -1,1 +1,0 @@
-{"schema_version":1,"task_id":"20260915-061648.961655400-session--bash-3","job_id":"bash-3","session_id":"20260915-061648.961655400-session","state":"cancelled","runtime_state":"exited","runtime_lease_until":"0001-01-01T00:00:00Z","version":15,"created_at":"2026-09-15T14:18:56.1701252+08:00","updated_at":"2026-09-15T14:20:06.1517746+08:00","error_code":"job_failed"}

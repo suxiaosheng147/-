@@ -65,7 +65,7 @@ namespace DahuaMachineDocking.WebApi.Options
         /// <summary>token 默认有效期（分钟）；<c>&lt;=0</c> 表示永不过期。</summary>
         public int TokenLifetimeMinutes { get; set; } = 120;
 
-        /// <summary>自定义 token 请求头名（同时兼容 <c>AccessToken</c>）。</summary>
+        /// <summary>自定义 token 请求头名。</summary>
         public string TokenHeaderName { get; set; } = "X-Access-Token";
 
         /// <summary>是否允许查询参数 <c>?accessToken=</c>（便于浏览器直接取图）。</summary>

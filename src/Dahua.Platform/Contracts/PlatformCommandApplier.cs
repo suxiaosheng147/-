@@ -69,7 +69,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"machineSn：{machine.MachineSN}；门禁同步异常", ex);
+                LogHelper.Platform.Error($"machineSn：{machine.MachineSN}；门禁同步异常", ex);
                 return new DoorSyncResult
                 {
                     PlatformKey = cmd.PlatformKey,
@@ -115,7 +115,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"MachineSN：{machine.MachineSN}，请假同步异常：", ex);
+                LogHelper.Platform.Error($"MachineSN：{machine.MachineSN}，请假同步异常：", ex);
                 return new LeaveSyncResult
                 {
                     PlatformKey = cmd.PlatformKey,
@@ -218,7 +218,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"machineSn：{machine.MachineSN}；删除人员: {prefix + person.PersonId}", ex);
+                LogHelper.Platform.Error($"machineSn：{machine.MachineSN}；删除人员: {prefix + person.PersonId}", ex);
                 return NormalResult(cmd, false, false, errors);
             }
         }
@@ -305,7 +305,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"machineSn：{machine.MachineSN}；添加人员: {prefix + person.PersonId}", ex);
+                LogHelper.Platform.Error($"machineSn：{machine.MachineSN}；添加人员: {prefix + person.PersonId}", ex);
                 return NormalResult(cmd, lb, false, tempIdList);
             }
         }
@@ -388,7 +388,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"machineSn：{machine.MachineSN}；更新人员: {prefix + person.PersonId}", ex);
+                LogHelper.Platform.Error($"machineSn：{machine.MachineSN}；更新人员: {prefix + person.PersonId}", ex);
                 return NormalResult(cmd, false, false, tempIdList);
             }
         }
@@ -424,7 +424,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
                 }
                 catch (Exception ex)
                 {
-                    LogHelper.Error($"MachineSN：{machine.MachineSN}， DeletePerson：", ex);
+                    LogHelper.Platform.Error($"MachineSN：{machine.MachineSN}， DeletePerson：", ex);
                     return new PersonSyncResult
                     {
                         PlatformKey = cmd.PlatformKey,
@@ -489,7 +489,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"MachineSN：{machine.MachineSN}， AddPersonAsync：", ex);
+                LogHelper.Platform.Error($"MachineSN：{machine.MachineSN}， AddPersonAsync：", ex);
                 return new PersonSyncResult
                 {
                     PlatformKey = cmd.PlatformKey,

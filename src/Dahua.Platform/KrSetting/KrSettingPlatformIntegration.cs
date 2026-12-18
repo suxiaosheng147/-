@@ -46,16 +46,13 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
 
         private readonly KrSettingOptions _options;
         private readonly KrPlatformApiClient _api;
-        private readonly ILogger<KrSettingPlatformIntegration> _logger;
 
         public KrSettingPlatformIntegration(
             KrSettingOptions options,
-            KrPlatformApiClient api,
-            ILogger<KrSettingPlatformIntegration> logger)
+            KrPlatformApiClient api)
         {
             _options = options;
             _api = api;
-            _logger = logger;
         }
 
         /// <inheritdoc />
@@ -841,7 +838,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"设备{machineSn}同步门禁数据全局异常", ex);
+                LogHelper.Platform.Error($"设备{machineSn}同步门禁数据全局异常", ex);
             }
         }
 
@@ -888,14 +885,14 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
                 if (!string.IsNullOrWhiteSpace(response))
                 {
                     var reportResult = JsonHepler.FromJson<KrPlatformDtos.UpdateData<bool>>(response);
-                    LogHelper.Error($"上报结果 - 错误类型：{reportResult?.ErrType}");
-                    LogHelper.Error($"上报结果 - 消息：{reportResult?.Message}");
-                    LogHelper.Error($"上报结果 - 状态：{reportResult?.Status}");
+                    LogHelper.Platform.Error($"上报结果 - 错误类型：{reportResult?.ErrType}");
+                    LogHelper.Platform.Error($"上报结果 - 消息：{reportResult?.Message}");
+                    LogHelper.Platform.Error($"上报结果 - 状态：{reportResult?.Status}");
                 }
             }
             catch (Exception ex)
             {
-                LogHelper.Error("上报门禁处理结果异常：", ex);
+                LogHelper.Platform.Error("上报门禁处理结果异常：", ex);
             }
         }
 
@@ -911,7 +908,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
 
                 if (r.FailureKind == DoorSyncFailureKind.InvalidOperation)
                 {
-                    LogHelper.Error($"设备{machineSn}门禁项{id}操作类型无效：{r.Operation}");
+                    LogHelper.Platform.Error($"设备{machineSn}门禁项{id}操作类型无效：{r.Operation}");
                     syncResultList.Add(CreateSyncResult(id, 1, $"不支持的操作类型：Method={r.Operation}", currentTime, 2));
                     continue;
                 }
@@ -1064,7 +1061,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
             }
             catch (Exception ex)
             {
-                LogHelper.Error($"构建周计划时间点结果异常（模板 {timePeriodContent}）：", ex);
+                LogHelper.Platform.Error($"构建周计划时间点结果异常（模板 {timePeriodContent}）：", ex);
                 return timePeriodContent;
             }
         }
@@ -1185,7 +1182,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
             };
 
             string response = await _api.PutAsync(_options.SyncAcsEventUrl, payload, ct);
-            LogHelper.Error(response);
+            LogHelper.Platform.Error(response);
         }
 
         #endregion
@@ -1197,8 +1194,8 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
         {
             if (!Enum.TryParse<PlatformSyncChannel>(context.Channel, ignoreCase: true, out var parsed))
             {
-                _logger.LogWarning(
-                    "设备 {DeviceSn} 的回执通道 {Channel} 无法识别，已跳过", context.MachineSn, context.Channel);
+                LogHelper.Platform.Warn(
+                    $"设备 {context.MachineSn} 的回执通道 {context.Channel} 无法识别，已跳过");
                 return;
             }
 
@@ -1420,8 +1417,8 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
 
             string body = await _api.PostAsync(url, payload, maxRetryAttempts: 1, cancellationToken: timeout.Token);
-            _logger.LogInformation(
-                "远程服务配置上报：设备 {DeviceSn} 成功，响应：{Body}", machineSn, Truncate(body));
+            LogHelper.Platform.Info(
+                $"远程服务配置上报：设备 {machineSn} 成功，响应：{Truncate(body)}");
         }
 
         private static string Truncate(string? body)

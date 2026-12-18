@@ -53,7 +53,7 @@ namespace DahuaMachineDocking.WebApi.Modules
 
             // 远程服务配置上报：把「设备 → 平台远程主机」的绑定自动上报给平台
             // （平台落 TBRemoteServiceConfigMachineSn；没有这条绑定，设备级接口一律"未绑定远程主机"）。
-            // 接口地址与主机 Id 走 Settings 节（Settings:RemoteServiceConfigUrl / RemoteServiceConfigId），
+            // 接口地址与主机 Id 走平台适配器配置节（Platform:KrSetting:RemoteServiceConfigUrl / RemoteServiceConfigId），
             // 与平台其它接口地址同源管理；Cron 未配置时基类会记一条警告并不启动。
             services.AddSingleton<RemoteServiceConfigPushService>();
             services.AddHostedService<RemoteServiceConfigCronJob>();

@@ -15,7 +15,7 @@ namespace DahuaMachineDocking.WebApi.Endpoints
     /// <item><c>/health/live</c>：进程存活（liveness），恒定 200，不做任何 IO；</item>
     /// <item><c>/health/ready</c>：依赖就绪（readiness）——SDK 已初始化 + 事件库表就绪 +（启用时）鉴权库就绪，
     /// 任一不就绪返回 503；</item>
-    /// <item><c>/health</c>：汇总状态（兼容旧探针），含 SDK / 事件库 / 队列 / 任务库 / 设备交互统计。</item>
+    /// <item><c>/health</c>：汇总状态，含 SDK / 事件库 / 队列 / 任务库 / 设备交互统计。</item>
     /// </list>
     /// </summary>
     public static class HealthEndpoints

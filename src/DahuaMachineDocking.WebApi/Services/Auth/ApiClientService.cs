@@ -124,8 +124,8 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 throw new DahuaApiException("接口鉴权未启用（Dahua:ApiAuth:Enabled=false）", StatusCodes.Status400BadRequest);
             }
 
-            var clientId = request.ResolveClientId();
-            var secret = request.ResolveClientSecret();
+            var clientId = (request.ClientId ?? string.Empty).Trim();
+            var secret = request.ClientSecret ?? string.Empty;
 
             if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(secret))
             {

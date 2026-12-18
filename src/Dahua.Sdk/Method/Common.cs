@@ -223,23 +223,6 @@ public class Common
             "&CompanyID=11&Token=" + token + "&Ip=" + ip + "&Port=" + port + "&Mid=" + Mid + "&HKLoginId=" + HKLoginId + "&HKLoginTime=" + HKLoginTime + "&HKLogoutTime=" + HKLogoutTime + "&action=" + action + "&TempLoginCount=" + TempLoginCount;
         return url;
     }
-    private readonly static object _Sync = new();
-    /// <summary>
-    /// 写业务日志（历史入口，签名保持不变）。
-    /// <para>
-    /// 改造后转发到 <see cref="LogHelper.Write"/>，因此不再自己拼 <c>log/log_yyyyMMdd/&lt;文件名&gt;</c> 并写 GBK，
-    /// 而是进入统一日志管道：<c>logs/log/&lt;分类&gt;/&lt;yyyy-MM-dd&gt;/&lt;HH&gt;.log</c>（UTF-8，异步落盘）。
-    /// </para>
-    /// </summary>
-    public static void WriteFile(string fileName, bool isAppend, string fileContent)
-        => LogHelper.Write(fileName, isAppend, fileContent);
-
-    /// <summary>
-    /// 按小时写业务日志（历史入口，签名保持不变）：转发到 <see cref="LogHelper.WriteHours"/>。
-    /// </summary>
-    public static void WriteFileHours(string fileName, bool isAppend, string fileContent)
-        => LogHelper.WriteHours(fileName, isAppend, fileContent);
-
     /// <summary>
     /// 获取签名
     /// </summary>

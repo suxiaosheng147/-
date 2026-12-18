@@ -1,8 +1,7 @@
 namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
 {
     /// <summary>
-    /// KrSetting 平台适配器配置：绑定 <c>Platform:KrSetting</c> 节；
-    /// 节内缺失的键回退读取旧 <c>Settings</c> 节同名键（兼容存量部署）
+    /// KrSetting 平台适配器配置：绑定 <c>Platform:KrSetting</c> 节
     /// </summary>
     public sealed class KrSettingOptions
     {
@@ -68,7 +67,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
                 }
                 catch (Exception ex)
                 {
-                    LogHelper.Error("KrSetting WebCheckCode 解密失败：", ex);
+                    LogHelper.Platform.Error("KrSetting WebCheckCode 解密失败：", ex);
                     options.WebCheckCode1 = options.WebCheckCode ?? string.Empty;
                 }
             }

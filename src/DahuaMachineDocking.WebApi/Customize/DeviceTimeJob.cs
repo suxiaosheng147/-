@@ -22,7 +22,6 @@ namespace DahuaMachineDocking.Customize
     {
         private readonly DeviceManager _devices;
         private readonly IDeviceOperations _operations;
-        private readonly Settings _settings;
         private readonly DeviceTimeSyncOptions _options;
         private readonly DeviceClockMode _clockMode;
         private readonly ILogger<DeviceTimeJob> _logger;
@@ -30,7 +29,6 @@ namespace DahuaMachineDocking.Customize
         public DeviceTimeJob(
             DeviceManager devices,
             IDeviceOperations operations,
-            Settings settings,
             DeviceTimeSyncOptions options,
             IConfiguration configuration,
             ILogger<DeviceTimeJob> logger)
@@ -38,7 +36,6 @@ namespace DahuaMachineDocking.Customize
         {
             _devices = devices;
             _operations = operations;
-            _settings = settings;
             _options = options;
             _clockMode = options.ResolveClockMode();
             _logger = logger;
@@ -157,9 +154,7 @@ namespace DahuaMachineDocking.Customize
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var ntpServer = string.IsNullOrWhiteSpace(_options.NtpServer)
-                ? _settings.NtpServer
-                : _options.NtpServer;
+            var ntpServer = _options.NtpServer;
 
             if (string.IsNullOrWhiteSpace(ntpServer))
             {

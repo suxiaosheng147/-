@@ -40,7 +40,7 @@ namespace DahuaMachineDocking.WebApi.Options
 
         /// <summary>
         /// 事件图片对外 URL 前缀（例：<c>http://10.0.0.5:5118/api/events/pictures</c>）。
-        /// 留空时回退 <c>Settings:PictureUrl</c>；都为空则查询结果里用相对路径。
+        /// 留空则查询结果里用相对路径。
         /// </summary>
         public string PictureUrlPrefix { get; set; } = string.Empty;
 

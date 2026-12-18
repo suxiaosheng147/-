@@ -24,7 +24,6 @@ namespace DahuaMachineDocking.Customize
         private readonly DeviceTaskQueue _tasks;
         private readonly IPlatformIntegration _platform;
         private readonly QueueModeOptions _options;
-        private readonly ILogger<PlatformReceiptJob> _logger;
 
         public PlatformReceiptJob(
             DeviceTaskQueue tasks,
@@ -37,7 +36,6 @@ namespace DahuaMachineDocking.Customize
             _tasks = tasks;
             _platform = platform;
             _options = options;
-            _logger = logger;
         }
 
         protected override async Task ExecuteOnceAsync(CancellationToken cancellationToken)
@@ -120,13 +118,8 @@ namespace DahuaMachineDocking.Customize
                         cancellationToken: cancellationToken);
 
                     sent++;
-                    _logger.LogInformation(
-                        "平台回执已发送：设备 {DeviceSn} 通道 {Channel} 共 {Count} 条（成功 {Succeeded}，失败 {Failed}）",
-                        deviceSn,
-                        channel,
-                        batch.Count,
-                        batch.Count(task => task.Status == DeviceTaskStatus.Succeeded),
-                        batch.Count(task => task.Status != DeviceTaskStatus.Succeeded));
+                    LogHelper.Platform.Info(
+                        $"平台回执已发送：设备 {deviceSn} 通道 {channel} 共 {batch.Count} 条（成功 {batch.Count(task => task.Status == DeviceTaskStatus.Succeeded)}，失败 {batch.Count(task => task.Status != DeviceTaskStatus.Succeeded)}）");
                 }
                 else
                 {
@@ -163,7 +156,7 @@ namespace DahuaMachineDocking.Customize
 
             if (sent > 0 || failed > 0)
             {
-                _logger.LogInformation("平台回执一轮结束：已发送 {Sent} 批，失败 {Failed} 批，等待中 {Waiting} 批", sent, failed, waiting);
+                LogHelper.Platform.Info($"平台回执一轮结束：已发送 {sent} 批，失败 {failed} 批，等待中 {waiting} 批");
             }
         }
 
@@ -247,44 +240,7 @@ namespace DahuaMachineDocking.Customize
 
             try
             {
-                var modern = JsonSerializer.Deserialize<PersonSyncDetail>(task.ResultJson, JsonOptions);
-                if (modern != null && (modern.InfoResult != null || modern.CardResult != null || modern.FaceResult != null))
-                {
-                    return modern;
-                }
-
-                // 兼容旧任务结果（OperationMachineResult）与新结果无明细两种形态
-                var legacy = JsonSerializer.Deserialize<OperationMachineResult>(task.ResultJson, JsonOptions);
-                if (legacy != null)
-                {
-                    return new PersonSyncDetail
-                    {
-                        Success = legacy.Success,
-                        InfoResult = legacy.IssuePersonInfoResult == null
-                            ? null
-                            : new PersonDetailResult
-                            {
-                                Success = legacy.IssuePersonInfoResult.Success,
-                                ErrorMessage = legacy.IssuePersonInfoResult.ErrorMessage,
-                            },
-                        CardResult = legacy.IssuePersonCardResult == null
-                            ? null
-                            : new PersonDetailResult
-                            {
-                                Success = legacy.IssuePersonCardResult.Success,
-                                ErrorMessage = legacy.IssuePersonCardResult.ErrorMessage,
-                            },
-                        FaceResult = legacy.IssuePersonFaceResult == null
-                            ? null
-                            : new PersonDetailResult
-                            {
-                                Success = legacy.IssuePersonFaceResult.Success,
-                                ErrorMessage = legacy.IssuePersonFaceResult.ErrorMessage,
-                            },
-                    };
-                }
-
-                return modern;
+                return JsonSerializer.Deserialize<PersonSyncDetail>(task.ResultJson, JsonOptions);
             }
             catch (Exception)
             {

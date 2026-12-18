@@ -7,7 +7,7 @@ namespace DahuaMachineDocking.Customize
     ///
     /// <para>
     /// 按 <c>Crontab:RemoteServiceConfig</c> 触发（默认每 2 分钟），遍历所有在线设备，
-    /// 逐台 <c>POST Settings:RemoteServiceConfigUrl</c>，
+    /// 逐台 <c>POST Platform:KrSetting:RemoteServiceConfigUrl</c>，
     /// 报文为 <c>{ "RemoteServiceConfigId": "", "DeviceId": "<设备 SN>" }</c>，
     /// 详见 <see cref="RemoteServiceConfigPushService"/>。
     /// </para>

@@ -36,20 +36,16 @@ namespace DahuaMachineDocking.WebApi.Services
 
         private readonly DeviceManager _devices;
         private readonly IPlatformIntegration _platform;
-        private readonly ILogger<RemoteServiceConfigPushService> _logger;
 
         /// <summary>构造函数</summary>
         /// <param name="devices">设备池</param>
         /// <param name="platform">统一平台适配器</param>
-        /// <param name="logger">日志</param>
         public RemoteServiceConfigPushService(
             DeviceManager devices,
-            IPlatformIntegration platform,
-            ILogger<RemoteServiceConfigPushService> logger)
+            IPlatformIntegration platform)
         {
             _devices = devices;
             _platform = platform;
-            _logger = logger;
         }
 
         /// <summary>

@@ -1,8 +1,6 @@
-using System.Text.Json.Serialization;
-
 namespace DahuaMachineDocking.WebApi.Models.Auth
 {
-    /// <summary>换取 token 的请求（兼容 camelCase / snake_case 两种字段名）。</summary>
+    /// <summary>换取 token 的请求。</summary>
     public sealed class ExchangeTokenRequest
     {
         /// <summary>客户端标识。</summary>
@@ -13,20 +11,6 @@ namespace DahuaMachineDocking.WebApi.Models.Auth
 
         /// <summary>期望的有效期（分钟）；只能缩短，不能超过服务端配置。</summary>
         public int? ExpiresInMinutes { get; set; }
-
-        /// <summary>snake_case 写法（client_id）。</summary>
-        [JsonPropertyName("client_id")]
-        public string? ClientIdSnake { get; set; }
-
-        /// <summary>snake_case 写法（client_secret）。</summary>
-        [JsonPropertyName("client_secret")]
-        public string? ClientSecretSnake { get; set; }
-
-        /// <summary>解析出的 client_id（两种写法取其一）。</summary>
-        public string ResolveClientId() => (ClientId ?? ClientIdSnake ?? string.Empty).Trim();
-
-        /// <summary>解析出的 client_secret（两种写法取其一）。</summary>
-        public string ResolveClientSecret() => ClientSecret ?? ClientSecretSnake ?? string.Empty;
     }
 
     /// <summary>签发成功的 token。</summary>

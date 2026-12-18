@@ -18,13 +18,12 @@ namespace DahuaMachineDocking.WebApi.Dtos
 
         /// <summary>
         /// 平台人员类型（01/02/03）转换为设备侧用户 ID 前缀（10/20/30）。
-        /// 也兼容直接传入设备侧前缀。
         /// </summary>
         public static string ToDevicePrefix(string? personType) => personType?.Trim() switch
         {
-            "01" or "10" => "10",
-            "02" or "20" => "20",
-            "03" or "30" => "30",
+            "01" => "10",
+            "02" => "20",
+            "03" => "30",
             _ => throw new ArgumentException($"不支持的人员类型：{personType}（仅支持 01/02/03）")
         };
     }

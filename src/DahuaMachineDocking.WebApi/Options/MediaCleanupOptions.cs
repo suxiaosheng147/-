@@ -4,7 +4,7 @@ namespace DahuaMachineDocking.WebApi.Options
     /// 媒体目录（抓拍图）清理配置（配置节 <c>Dahua:MediaCleanup</c>）。
     ///
     /// <para>
-    /// 设备抓拍图按 <c>{Settings:PicturePath}\{设备SN}\{yyyyMMdd}\*.jpg</c> 落盘，
+    /// 设备抓拍图按 <c>{Dahua:Device:PicturePath}\{设备SN}\{yyyyMMdd}\*.jpg</c> 落盘，
     /// 每天每人一张、只增不删；这里按"保留天数 + 总容量上限"两道闸门清理。
     /// </para>
     /// </summary>
@@ -17,8 +17,7 @@ namespace DahuaMachineDocking.WebApi.Options
         public bool Enabled { get; set; } = true;
 
         /// <summary>
-        /// 要清理的目录列表；留空时使用 <c>Settings:PicturePath</c>（抓拍图根目录）。
-        /// 相对路径按程序目录解析。
+        /// 要清理的目录列表。相对路径按程序目录解析。
         /// </summary>
         public List<string> Directories { get; set; } = new();
 

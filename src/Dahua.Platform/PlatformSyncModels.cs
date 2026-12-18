@@ -1,51 +1,5 @@
 namespace DahuaMachineDocking.WebApi.Dtos
 {
-    // 旧队列载荷类型（保留以兼容存量任务数据；字段口径与历史一致）
-    public sealed class LegacyPersonData
-    {
-        public int DataId { get; set; }
-        public int PersonId { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public bool Sex { get; set; }
-        public int ClassId { get; set; }
-        public string? Code { get; set; }
-        public string? ChildName { get; set; }
-        public string? Relationship { get; set; }
-        public int Door { get; set; }
-        public List<int> HolidayGroupCode { get; set; } = [];
-        public string CardId { get; set; } = string.Empty;
-        public string? OldCardId { get; set; }
-        public string PhotoUrl { get; set; } = string.Empty;
-        public bool UpdatePhoto { get; set; }
-        public PersonMethod Method { get; set; }
-    }
-
-    public sealed class LegacySyncPersonDataPage
-    {
-        public Guid Id { get; set; }
-        public int? PersonId { get; set; }
-        public string PersonType { get; set; } = string.Empty;
-        public string PersonName { get; set; } = string.Empty;
-        public string DoorCode { get; set; } = string.Empty;
-        public List<int> HolidayGroupCode { get; set; } = [];
-        public List<int> HolidayPeriodCode { get; set; } = [];
-        public string Pic { get; set; } = string.Empty;
-        public bool IsUpdatePic { get; set; }
-        public string CardId { get; set; } = string.Empty;
-        public int? Method { get; set; }
-        public string SourceId_List { get; set; } = string.Empty;
-        public string SourceId_List1 { get; set; } = string.Empty;
-    }
-
-    public sealed class LegacyAuthRuleDoorData
-    {
-        public Guid Id { get; set; }
-        public int Code { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public int Method { get; set; }
-        public List<TimePeriod> TimePeriods { get; set; } = [];
-        public List<HolidayGroupData> HolidayGroupDatas { get; set; } = [];
-    }
     /// <summary>
     /// 队列模式下任务的回执通道：决定一批任务结束后用哪个平台接口、哪种报文回传结果。
     /// </summary>
@@ -91,7 +45,7 @@ namespace DahuaMachineDocking.WebApi.Dtos
     /// </summary>
     public sealed class PlatformReceiptMeta
     {
-        /// <summary>平台适配器标识（Platform:Provider；旧数据为空时按当前适配器处理）</summary>
+        /// <summary>平台适配器标识（Platform:Provider）</summary>
         public string? ProviderId { get; set; }
 
         /// <summary>回执通道。</summary>
@@ -114,54 +68,5 @@ namespace DahuaMachineDocking.WebApi.Dtos
 
         /// <summary>认证规则人员：人员类型（01 / 02 / 03）。</summary>
         public string? PersonType { get; set; }
-    }
-
-    /// <summary>队列模式 · 普通同步人员任务参数（增 / 改 / 删共用）。</summary>
-    public sealed class PlatformPersonPayload
-    {
-        /// <summary>人员编号前缀（10 / 20 / 30）。</summary>
-        public string Prefix { get; set; } = string.Empty;
-
-        /// <summary>平台下发的人员数据（原样保存，执行时走与直发模式相同的逻辑）。</summary>
-        public LegacyPersonData Person { get; set; } = new();
-
-        /// <summary>操作方法（Add / Update / Delete）。</summary>
-        public PersonMethod Method { get; set; }
-    }
-
-    /// <summary>队列模式 · 认证规则人员任务参数（增 / 改 / 删共用）。</summary>
-    public sealed class PlatformAuthPersonPayload
-    {
-        /// <summary>平台下发的人员数据（认证规则口径，执行时走 <c>SyncAuthRuleInformation.AddPersonAsync</c> / DeletePerson）。</summary>
-        public LegacySyncPersonDataPage Person { get; set; } = new();
-    }
-
-    /// <summary>队列模式 · 门禁任务参数（普通同步与认证规则共用一套壳，用 <see cref="AuthRule"/> 区分）。</summary>
-    public sealed class PlatformDoorPayload
-    {
-        /// <summary>是否认证规则口径（决定执行时走哪个静态方法）。</summary>
-        public bool AuthRule { get; set; }
-
-        /// <summary>普通同步门禁数据（<c>AuthRule=false</c> 时有效）。</summary>
-        public DoorData? Door { get; set; }
-
-        /// <summary>认证规则门禁数据（<c>AuthRule=true</c> 时有效）。</summary>
-        public LegacyAuthRuleDoorData? AuthRuleDoor { get; set; }
-    }
-
-    /// <summary>队列模式 · 请假任务参数（同步 / 恢复共用）。</summary>
-    public sealed class PlatformLeavePayload
-    {
-        /// <summary>是否认证规则口径。</summary>
-        public bool AuthRule { get; set; }
-
-        /// <summary>是否"请假恢复"（<c>false</c> = 设置请假）。</summary>
-        public bool Reset { get; set; }
-
-        /// <summary>设备侧用户 ID（<c>{type}{personId}-{machineSn}</c>）。</summary>
-        public string UserId { get; set; } = string.Empty;
-
-        /// <summary>人员有效期数据（执行时直接交给 <c>SetPersonInfo.Set</c>）。</summary>
-        public Person Person { get; set; } = new();
     }
 }

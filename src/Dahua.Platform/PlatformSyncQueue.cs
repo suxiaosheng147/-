@@ -12,16 +12,13 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
     {
         private readonly IPlatformTaskEnqueuer _enqueuer;
         private readonly IPlatformIntegration _platform;
-        private readonly ILogger<PlatformSyncQueue> _logger;
 
         public PlatformSyncQueue(
             IPlatformTaskEnqueuer enqueuer,
-            IPlatformIntegration platform,
-            ILogger<PlatformSyncQueue> logger)
+            IPlatformIntegration platform)
         {
             _enqueuer = enqueuer;
             _platform = platform;
-            _logger = logger;
         }
 
         /// <inheritdoc />
@@ -152,7 +149,7 @@ namespace DahuaMachineDocking.WebApi.Services.Platform
             catch (Exception ex)
             {
                 // 入队失败不算任务失败：调用方会按原失败路径立即回执，平台侧可见
-                _logger.LogWarning(ex, "设备 {DeviceSn} 平台同步操作入队失败：{Description}", machine.MachineSN, description);
+                LogHelper.Platform.Warn($"设备 {machine.MachineSN} 平台同步操作入队失败（{description}）：{ex.Message}");
                 return false;
             }
         }

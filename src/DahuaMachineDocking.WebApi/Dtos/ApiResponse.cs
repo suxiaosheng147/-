@@ -5,7 +5,6 @@ namespace DahuaMachineDocking.WebApi.Dtos
     /// <c>{ "success": true, "code": 0, "message": null, "data": { } }</c>。
     ///
     /// <para>
-    /// 替代旧版 <c>OutputModel</c>（<c>Status/ErrType/Message/Rights/Data</c>）；
     /// 所有 <c>/api/*</c> 接口（含异常与模型校验失败）都返回本结构。
     /// </para>
     /// </summary>

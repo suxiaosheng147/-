@@ -58,12 +58,9 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// <summary>回调入口计数与状态</summary>
         public SnapEventIngestStatus GetStatus() => new()
         {
-            // 暂存表已删除：SDK 回调始终走"内存队列 → 后台投递"，这里恒为 false
-            StagingEnabled = false,
             TotalReceived = Interlocked.Read(ref _totalReceived),
             AccessControlEvents = Interlocked.Read(ref _accessControlEvents),
             StageFailed = Interlocked.Read(ref _dispatchFailed),
-            FallbackDispatched = 0,
             LastEventAt = _lastEventAt,
             Buffered = (int)Math.Max(Interlocked.Read(ref _buffered), 0),
         };

@@ -508,33 +508,6 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos
 
     }
 
-    public class OperationMachineResult
-    {
-        /// <summary>
-        /// <summary>
-        /// 操作是否成功
-        /// </summary>
-        /// </summary>
-        public bool Success { get; set; } = false;
-
-        /// <summary>
-        /// 添加人员信息结果
-        /// </summary>
-        public IssuePersonInfoResult IssuePersonInfoResult { get; set; } = new();
-
-        /// <summary>
-        /// 添加人员卡号结果
-        /// </summary>
-
-        public IssuePersonCardResult? IssuePersonCardResult { get; set; }
-
-        /// <summary>
-        /// 添加人员人脸结果
-        /// </summary>
-
-        public IssuePersonFaceResult? IssuePersonFaceResult { get; set; }
-    }
-
     public class IssuePersonInfoResult
     {
         /// <summary>

@@ -164,14 +164,8 @@ namespace DahuaMachineDocking.WebApi.Middleware
                 }
             }
 
-            // 2) 自定义请求头（默认 X-Access-Token，同时兼容 AccessToken）
+            // 2) 自定义请求头（默认 X-Access-Token）
             var token = ReadHeader(request, _options.TokenHeaderName);
-            if (!string.IsNullOrWhiteSpace(token))
-            {
-                return token;
-            }
-
-            token = ReadHeader(request, "AccessToken");
             if (!string.IsNullOrWhiteSpace(token))
             {
                 return token;

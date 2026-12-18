@@ -123,52 +123,26 @@ namespace DahuaMachineDocking.WebApi.Services
 
         #region 队列模式（平台同步）
 
-        /// <summary>平台同步任务：统一载荷按平台无关命令执行（兼容旧任务载荷）</summary>
+        /// <summary>平台同步任务：统一载荷按平台无关命令执行</summary>
         private async Task<ExecutionResult> PlatformSyncTaskAsync(
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
-            var modern = TryDeserialize<PlatformSyncTaskPayload>(task.PayloadJson);
-            // 旧任务载荷没有 ProviderId：不能仅凭反序列化成功就当作新载荷（旧载荷的 person/door 字段会被误解析）
-            if (modern != null
-                && !string.IsNullOrWhiteSpace(modern.ProviderId)
-                && (modern.Person != null || modern.Door != null || modern.Leave != null))
+            var payload = Deserialize<PlatformSyncTaskPayload>(task);
+
+            if (payload.Person != null)
             {
-                if (modern.Person != null)
-                {
-                    return await HandlePersonSyncAsync(machine, modern.Person, cancellationToken);
-                }
-                if (modern.Door != null)
-                {
-                    return await HandleDoorSyncAsync(machine, modern.Door, cancellationToken);
-                }
-                return await HandleLeaveSyncAsync(machine, modern.Leave!, cancellationToken);
+                return await HandlePersonSyncAsync(machine, payload.Person, cancellationToken);
+            }
+            if (payload.Door != null)
+            {
+                return await HandleDoorSyncAsync(machine, payload.Door, cancellationToken);
+            }
+            if (payload.Leave != null)
+            {
+                return await HandleLeaveSyncAsync(machine, payload.Leave, cancellationToken);
             }
 
-            return task.TaskType switch
-            {
-                DeviceTaskType.PlatformPersonSync => await HandleLegacyNormalPersonAsync(machine, task, cancellationToken),
-                DeviceTaskType.PlatformAuthPersonSync => await HandleLegacyAuthPersonAsync(machine, task, cancellationToken),
-                DeviceTaskType.PlatformDoorSync => await HandleLegacyDoorAsync(machine, task, cancellationToken),
-                DeviceTaskType.PlatformLeaveSync => await HandleLegacyLeaveAsync(machine, task, cancellationToken),
-                _ => ExecutionResult.Fail("不支持的任务类型"),
-            };
-        }
-
-        private T? TryDeserialize<T>(string? json) where T : class
-        {
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                return null;
-            }
-
-            try
-            {
-                return JsonSerializer.Deserialize<T>(json, JsonOptions);
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            return ExecutionResult.Fail("平台同步任务缺少载荷");
         }
 
         private async Task<ExecutionResult> HandlePersonSyncAsync(
@@ -237,177 +211,6 @@ namespace DahuaMachineDocking.WebApi.Services
             return result.Success
                 ? ExecutionResult.Ok(result.ErrorMessage ?? defaultMessage)
                 : ExecutionResult.Fail("请假下发失败", retryable: result.Retryable);
-        }
-
-        private async Task<ExecutionResult> HandleLegacyNormalPersonAsync(
-            DeviceConnection machine, DeviceTask task, CancellationToken ct)
-        {
-            var payload = Deserialize<PlatformPersonPayload>(task);
-            if (payload.Person == null)
-            {
-                return ExecutionResult.Fail("人员同步任务缺少人员数据", retryable: false);
-            }
-
-            var p = payload.Person;
-            string personType = payload.Prefix switch
-            {
-                "10" => "01",
-                "20" => "02",
-                "30" => "03",
-                _ => string.Empty,
-            };
-
-            var command = new PersonSyncCommand
-            {
-                Operation = payload.Method switch
-                {
-                    PersonMethod.Add => PersonSyncOperation.Add,
-                    PersonMethod.Update => PersonSyncOperation.Update,
-                    PersonMethod.Delete => PersonSyncOperation.Delete,
-                    _ => PersonSyncOperation.Unknown,
-                },
-                RawMethod = (int)payload.Method,
-                AuthRuleProfile = false,
-                PlatformKey = p.DataId.ToString(),
-                PersonType = personType,
-                PersonId = p.PersonId,
-                Name = p.Name,
-                Sex = p.Sex,
-                ClassId = p.ClassId,
-                Code = p.Code,
-                ChildName = p.ChildName,
-                Relationship = p.Relationship,
-                Door = p.Door,
-                HolidayGroupCode = p.HolidayGroupCode,
-                CardId = p.CardId,
-                OldCardId = p.OldCardId,
-                PhotoUrl = p.PhotoUrl,
-                UpdatePhoto = p.UpdatePhoto,
-            };
-
-            return await HandlePersonSyncAsync(machine, command, ct);
-        }
-
-        private async Task<ExecutionResult> HandleLegacyAuthPersonAsync(
-            DeviceConnection machine, DeviceTask task, CancellationToken ct)
-        {
-            var payload = Deserialize<PlatformAuthPersonPayload>(task);
-            if (payload.Person == null)
-            {
-                return ExecutionResult.Fail("人员同步任务缺少人员数据", retryable: false);
-            }
-
-            var p = payload.Person;
-            int method = p.Method ?? 0;
-            var command = new PersonSyncCommand
-            {
-                Operation = method switch
-                {
-                    1 => PersonSyncOperation.Add,
-                    2 => PersonSyncOperation.Update,
-                    3 => PersonSyncOperation.Delete,
-                    _ => PersonSyncOperation.Unknown,
-                },
-                RawMethod = method,
-                AuthRuleProfile = true,
-                PlatformKey = p.Id.ToString(),
-                PersonType = p.PersonType ?? string.Empty,
-                PersonId = p.PersonId ?? 0,
-                Name = p.PersonName ?? string.Empty,
-                DoorCode = p.DoorCode,
-                HolidayGroupCode = p.HolidayGroupCode,
-                HolidayPeriodCode = p.HolidayPeriodCode,
-                CardId = p.CardId,
-                PhotoUrl = p.Pic,
-                UpdatePhoto = p.IsUpdatePic,
-                SourceIdList = p.SourceId_List,
-                SourceIdList1 = p.SourceId_List1,
-            };
-
-            return await HandlePersonSyncAsync(machine, command, ct);
-        }
-
-        private async Task<ExecutionResult> HandleLegacyDoorAsync(
-            DeviceConnection machine, DeviceTask task, CancellationToken ct)
-        {
-            var payload = Deserialize<PlatformDoorPayload>(task);
-
-            if (payload.AuthRule)
-            {
-                var d = payload.AuthRuleDoor;
-                if (d == null)
-                {
-                    return ExecutionResult.Fail("门禁同步任务缺少门禁数据", retryable: false);
-                }
-
-                var authCommand = new DoorSyncCommand
-                {
-                    AuthRuleProfile = true,
-                    Operation = d.Method,
-                    PlatformKey = d.Id.ToString(),
-                    GroupCode = d.Code,
-                    Name = d.Name ?? string.Empty,
-                    TimePeriods = d.TimePeriods ?? [],
-                    HolidayGroupDatas = d.HolidayGroupDatas ?? [],
-                };
-
-                return await HandleDoorSyncAsync(machine, authCommand, ct);
-            }
-
-            var door = payload.Door;
-            if (door == null)
-            {
-                return ExecutionResult.Fail("门禁同步任务缺少门禁数据", retryable: false);
-            }
-
-            var command = new DoorSyncCommand
-            {
-                AuthRuleProfile = false,
-                Operation = door.method,
-                PlatformKey = door.dataId.ToString(),
-                GroupCode = door.groupID,
-                Name = door.name ?? string.Empty,
-                TimePeriods = door.TimePeriods ?? [],
-                HolidayGroupDatas = [],
-                FromTime1 = door.fromTime1 ?? string.Empty,
-                ToTime1 = door.toTime1 ?? string.Empty,
-                FromTime2 = door.fromTime2 ?? string.Empty,
-                ToTime2 = door.toTime2 ?? string.Empty,
-                FromTime3 = door.fromTime3 ?? string.Empty,
-                ToTime3 = door.toTime3 ?? string.Empty,
-                FromTime4 = door.fromTime4 ?? string.Empty,
-                ToTime4 = door.toTime4 ?? string.Empty,
-            };
-
-            return await HandleDoorSyncAsync(machine, command, ct);
-        }
-
-        private async Task<ExecutionResult> HandleLegacyLeaveAsync(
-            DeviceConnection machine, DeviceTask task, CancellationToken ct)
-        {
-            var payload = Deserialize<PlatformLeavePayload>(task);
-            if (payload.Person == null || string.IsNullOrWhiteSpace(payload.UserId))
-            {
-                return ExecutionResult.Fail("请假同步任务缺少人员数据", retryable: false);
-            }
-
-            var p = payload.Person;
-            var command = new LeaveSyncCommand
-            {
-                AuthRuleProfile = payload.AuthRule,
-                Reset = payload.Reset,
-                PlatformKey = string.Empty,
-                PersonType = p.PersonType ?? string.Empty,
-                PersonId = p.PersonId,
-                PersonName = p.PersonName ?? string.Empty,
-                BeginTime = p.BeginTime ?? string.Empty,
-                EndTime = p.EndTime ?? string.Empty,
-                PlanTemplateNo = p.PlanTemplateNo ?? string.Empty,
-                ValidEnable = p.ValidEnable,
-                HolidayGroupCode = p.HolidayGroupCode ?? [],
-            };
-
-            return await HandleLeaveSyncAsync(machine, command, ct);
         }
 
         #endregion

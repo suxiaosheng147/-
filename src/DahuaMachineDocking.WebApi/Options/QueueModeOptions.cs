@@ -4,8 +4,7 @@ namespace DahuaMachineDocking.WebApi.Options
     /// 队列模式配置（配置节 <c>QueueMode</c>）。
     ///
     /// <para>
-    /// 关闭（默认）时保持改造前行为：<c>SyncInformation</c> / <c>SyncAuthRuleInformation</c> 在定时任务
-    /// 线程里逐条直调 SDK，并立即回传平台结果。
+    /// 关闭（默认）时为直发模式：定时任务线程里逐条调用设备门面，并立即回传平台结果。
     /// </para>
     /// <para>
     /// 开启后改为队列模式：人员 / 门禁 / 请假的设备写操作先落库到任务库（<c>DeviceTaskQueue</c>），

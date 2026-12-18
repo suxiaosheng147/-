@@ -415,7 +415,7 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         /// <summary>
         /// 拼每张图的可访问 URL。
         /// <para>
-        /// 记录里已存有转发时算好的完整地址（<c>Settings:PictureUrl</c> + <c>{图片目录}/{设备}/{yyyyMMdd}/{文件名}</c>）时直接复用，
+        /// 记录里已存有转发时算好的完整地址（<c>Dahua:Device:PictureUrl</c> + <c>{图片目录}/{设备}/{yyyyMMdd}/{文件名}</c>）时直接复用，
         /// 避免前缀配置与磁盘目录不一致时拼出 404；没有时（如手工补录带图）才按前缀拼
         /// </para>
         /// </summary>
@@ -444,7 +444,7 @@ namespace DahuaMachineDocking.WebApi.Models.EventStore
         /// 拼图片访问地址。
         /// <para>
         /// 前缀留空时用平台端点 <c>/api/events/pictures/{文件名}</c>（按文件名递归找）；
-        /// 配了图片服务器根地址（<c>Settings:PictureUrl</c>）时按 <c>{设备}/{yyyyMMdd}/{文件名}</c> 拼，
+        /// 配了图片服务器根地址（<c>Dahua:Device:PictureUrl</c>）时按 <c>{设备}/{yyyyMMdd}/{文件名}</c> 拼，
         /// 若服务器根下还有一级图片目录，把 <c>Dahua:EventStore:PictureUrlPrefix</c> 配到该目录即可
         /// </para>
         /// </summary>

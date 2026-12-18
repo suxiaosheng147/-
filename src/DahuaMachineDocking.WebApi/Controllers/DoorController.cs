@@ -9,7 +9,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
     /// 门禁接口：配置写入（异步任务）、配置读取、远程开门/关门、门状态。
     ///
     /// <para>
-    /// 写入使用 <see cref="SetDoorTimeRequest"/>（字段与旧版完全一致），路径为
+    /// 写入使用 <see cref="SetDoorTimeRequest"/>，路径为
     /// <c>PUT /api/access-control/doors/config</c>。
     /// </para>
     /// </summary>

@@ -6,23 +6,20 @@ namespace DahuaMachineDocking.WebApi.Services
     /// 媒体目录清理：抓拍图按"保留天数 + 总容量上限"两道闸门清理。
     ///
     /// <para>
-    /// 目录约定沿用改造前：<c>{Settings:PicturePath}\{设备SN}\{yyyyMMdd}\*.jpg</c>。
+    /// 目录约定：<c>{Dahua:Device:PicturePath}\{设备SN}\{yyyyMMdd}\*.jpg</c>。
     /// 以<b>日期目录</b>为最小删除单位（整组删），避免把同一天的部分图片删掉导致事件记录指向空文件。
     /// </para>
     /// </summary>
     public sealed class MediaDirectoryCleanupService : BackgroundService
     {
         private readonly MediaCleanupOptions _options;
-        private readonly Settings _settings;
         private readonly ILogger<MediaDirectoryCleanupService> _logger;
 
         public MediaDirectoryCleanupService(
             MediaCleanupOptions options,
-            Settings settings,
             ILogger<MediaDirectoryCleanupService> logger)
         {
             _options = options;
-            _settings = settings;
             _logger = logger;
         }
 
@@ -135,25 +132,12 @@ namespace DahuaMachineDocking.WebApi.Services
             }
         }
 
-        /// <summary>解析待清理目录：优先配置列表，留空时用抓拍图根目录。</summary>
+        /// <summary>解析待清理目录（配置列表 <c>Dahua:MediaCleanup:Directories</c>）。</summary>
         private List<string> ResolveDirectories()
-        {
-            var configured = _options.Directories
+            => _options.Directories
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .Select(path => Path.GetFullPath(path.Trim(), AppContext.BaseDirectory))
                 .ToList();
-
-            if (configured.Count > 0)
-            {
-                return configured;
-            }
-
-            var picturePath = _settings.PicturePath;
-
-            return string.IsNullOrWhiteSpace(picturePath)
-                ? new List<string>()
-                : new List<string> { Path.GetFullPath(picturePath.Trim(), AppContext.BaseDirectory) };
-        }
 
         /// <summary>
         /// 收集"日期目录"（形如 yyyyMMdd 的目录），带上其最后写入时间与占用空间。

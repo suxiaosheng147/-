@@ -143,10 +143,7 @@ namespace DahuaMachineDocking.WebApi.Services
 
             try
             {
-                var directory = Path.GetFullPath(
-                    string.IsNullOrWhiteSpace(_logOptions.SdkLogDirectory) ? "./logs/sdk/" : _logOptions.SdkLogDirectory,
-                    AppContext.BaseDirectory);
-
+                var directory = _logOptions.ResolveSdkLogDirectory();
                 Directory.CreateDirectory(directory);
 
                 var info = new NET_LOG_SET_PRINT_INFO
