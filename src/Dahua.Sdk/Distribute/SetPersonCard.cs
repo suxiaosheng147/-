@@ -1,7 +1,7 @@
 using NetSDKCS;
 using System.Runtime.InteropServices;
-using DahuaMachineDocking.WebApi.DeviceOps;
-namespace DaHuaMachineDocking.Distribute
+using DahuaMachineDocking.Sdk.DeviceOps;
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     internal class SetPersonCard
     {

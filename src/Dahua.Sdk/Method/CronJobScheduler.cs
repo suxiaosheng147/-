@@ -1,6 +1,9 @@
 ﻿using System.Collections.Concurrent;
 using NCrontab; 
 
+namespace DahuaMachineDocking.Sdk.Method
+{
+
 /// <summary>
 /// 
 /// </summary>
@@ -152,4 +155,4 @@ public class CronJobScheduler : IDisposable
     {
         LogHelper.Info(message);
     }
-}
+}}

@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.EventPipeline
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 门禁开门操作码（<c>NET_DEV_EVENT_ACCESS_CTL_INFO.nErrorCode</c>，配合 <c>bStatus</c> 使用）

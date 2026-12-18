@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Xml.Serialization;
 
-namespace DaHuaMachineDocking
+namespace DahuaMachineDocking.Platform
 {
     public class im_HKTempLoginMachine
     {

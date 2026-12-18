@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备时间 ↔ 平台时间的唯一入口。

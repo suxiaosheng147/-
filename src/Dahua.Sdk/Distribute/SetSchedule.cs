@@ -1,9 +1,8 @@
 using NetSDKCS;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using System.Text;
-using DahuaMachineDocking.WebApi.Dtos;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     /// <summary>
     /// 周计划（门禁时间计划模板）读写。

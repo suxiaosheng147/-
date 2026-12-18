@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Options
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 设备校时配置（配置节 <c>Dahua:TimeSync</c>）。
@@ -26,8 +26,8 @@ namespace DahuaMachineDocking.WebApi.Options
         /// <summary>允许的最大偏差（秒）：设备墙钟与基准时间相差不超过该值就不下发。</summary>
         public int ToleranceSeconds { get; set; } = 30;
 
-        /// <summary>设备时间口径文本：Auto / Local / Utc（见 <see cref="Options.DeviceClockMode"/>）。</summary>
-        public string ClockMode { get; set; } = nameof(Options.DeviceClockMode.Auto);
+        /// <summary>设备时间口径文本：Auto / Local / Utc（见 <see cref="DeviceClockMode"/>）。</summary>
+        public string ClockMode { get; set; } = nameof(DeviceClockMode.Auto);
 
         /// <summary>
         /// NTP 服务器（例：<c>ntp.aliyun.com</c>）。留空则直接用本机时间作为基准。
@@ -41,7 +41,7 @@ namespace DahuaMachineDocking.WebApi.Options
         public DeviceClockMode ResolveClockMode()
             => Enum.TryParse<DeviceClockMode>(ClockMode?.Trim(), ignoreCase: true, out var parsed)
                 ? parsed
-                : Options.DeviceClockMode.Auto;
+                : DeviceClockMode.Auto;
     }
 
     /// <summary>设备时间口径（设备系统时间按哪种时间走）。</summary>

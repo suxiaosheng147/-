@@ -1,32 +1,31 @@
-using DahuaMachineDocking.WebApi.Dtos;
 using System.Web;
 // 平台 DTO 与设备侧同名类型通过 alias 区分：本文件全部使用 KrDtos 别名前缀
-using KrPersonData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.PersonData;
-using KrPersonMethod = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.PersonMethod;
-using KrTvSettings = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.tv_settings;
-using KrSyncData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.SyncData;
-using KrSyncPersonDataPage = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.SyncPersonDataPage;
-using KrDoorData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.DoorData;
-using KrAuthRuleDoorData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.AuthRuleDoorData;
-using KrHaiKangLeaveSyncData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.HaiKangLeaveSyncData;
-using KrLeaveSyncData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.LeaveSyncData;
-using KrLeaveResetSyncData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.LeaveResetSyncData;
-using KrGetAcsEventModel = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.GetAcsEventModel;
-using KrReturnErrorModel = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.returnErrorModel;
-using KrPutSyncPersonData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.PutSyncPersonData;
-using KrPutSyncDoorData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.PutSyncDoorData;
-using KrPutSyncLeaveData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.PutSyncLeaveData;
-using KrPutDoorUpdateData = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.PutDoorUpdateData;
-using KrErrInfo = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.ErrInfo;
-using KrIssuePersonInfoResult = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.IssuePersonInfoResult;
-using KrIssuePersonCardResult = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.IssuePersonCardResult;
-using KrIssuePersonFaceResult = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.IssuePersonFaceResult;
-using KrOperationDoorResult = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.OperationDoorResult;
-using KrIssueCardDoorResult = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.IssueCardDoorResult;
-using KrIssueCardHolidayGroup = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.IssueCardHolidayGroup;
-using KrSetAcsEvent = DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos.SetAcsEvent;
+using KrPersonData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.PersonData;
+using KrPersonMethod = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.PersonMethod;
+using KrTvSettings = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.tv_settings;
+using KrSyncData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.SyncData;
+using KrSyncPersonDataPage = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.SyncPersonDataPage;
+using KrDoorData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.DoorData;
+using KrAuthRuleDoorData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.AuthRuleDoorData;
+using KrHaiKangLeaveSyncData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.HaiKangLeaveSyncData;
+using KrLeaveSyncData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.LeaveSyncData;
+using KrLeaveResetSyncData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.LeaveResetSyncData;
+using KrGetAcsEventModel = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.GetAcsEventModel;
+using KrReturnErrorModel = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.returnErrorModel;
+using KrPutSyncPersonData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.PutSyncPersonData;
+using KrPutSyncDoorData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.PutSyncDoorData;
+using KrPutSyncLeaveData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.PutSyncLeaveData;
+using KrPutDoorUpdateData = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.PutDoorUpdateData;
+using KrErrInfo = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.ErrInfo;
+using KrIssuePersonInfoResult = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.IssuePersonInfoResult;
+using KrIssuePersonCardResult = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.IssuePersonCardResult;
+using KrIssuePersonFaceResult = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.IssuePersonFaceResult;
+using KrOperationDoorResult = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.OperationDoorResult;
+using KrIssueCardDoorResult = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.IssueCardDoorResult;
+using KrIssueCardHolidayGroup = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.IssueCardHolidayGroup;
+using KrSetAcsEvent = DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos.SetAcsEvent;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
+namespace DahuaMachineDocking.Platform.KrSetting
 {
     /// <summary>
     /// KrSetting 平台适配器：把 KR 平台协议（普通同步 / 认证规则两套接口）适配为统一平台契约
@@ -426,11 +425,11 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
             return list;
         }
 
-        private static List<DahuaMachineDocking.WebApi.Dtos.DeviceModels.TimePeriod> ToDeviceTimePeriods(
+        private static List<DahuaMachineDocking.Sdk.DeviceModels.TimePeriod> ToDeviceTimePeriods(
             IReadOnlyList<KrPlatformDtos.TimePeriod>? source)
         {
             if (source == null) return [];
-            return source.Select(p => new DahuaMachineDocking.WebApi.Dtos.DeviceModels.TimePeriod
+            return source.Select(p => new DahuaMachineDocking.Sdk.DeviceModels.TimePeriod
             {
                 Week = p.Week,
                 FromTime1 = p.FromTime1, ToTime1 = p.ToTime1,
@@ -444,17 +443,17 @@ namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
             }).ToList();
         }
 
-        private static List<DahuaMachineDocking.WebApi.Dtos.DeviceModels.HolidayGroupData> ToDeviceHolidayGroups(
+        private static List<DahuaMachineDocking.Sdk.DeviceModels.HolidayGroupData> ToDeviceHolidayGroups(
             IReadOnlyList<KrPlatformDtos.HolidayGroupData>? source)
         {
             if (source == null) return [];
-            return source.Select(g => new DahuaMachineDocking.WebApi.Dtos.DeviceModels.HolidayGroupData
+            return source.Select(g => new DahuaMachineDocking.Sdk.DeviceModels.HolidayGroupData
             {
                 HolidayGroupNo = g.HolidayGroupNo,
                 Enabled = g.Enabled,
                 GroupName = g.GroupName,
                 HolidayPeriodData = (g.HolidayPeriodData ?? []).Select(p =>
-                    new DahuaMachineDocking.WebApi.Dtos.DeviceModels.HolidayPeriodData
+                    new DahuaMachineDocking.Sdk.DeviceModels.HolidayPeriodData
                     {
                         HolidayPlanNo = p.HolidayPlanNo,
                         StartDate = p.StartDate,

@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备人员组合下发入参（底座通用能力，不含任何平台语义）。

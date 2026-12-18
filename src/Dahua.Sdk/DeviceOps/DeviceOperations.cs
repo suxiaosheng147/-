@@ -1,8 +1,6 @@
-using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Options;
 using NetSDKCS;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// <see cref="IDeviceOperations"/> 的默认实现：所有调用都经过
@@ -378,7 +376,7 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
                 _options.QueryTimeoutMs,
                 loginId =>
                 {
-                    var ok = DaHuaMachineDocking.Distribute.SetHoliday.SetHolidayConfig(loginId, request, out var error);
+                    var ok = DahuaMachineDocking.Sdk.Distribute.SetHoliday.SetHolidayConfig(loginId, request, out var error);
                     return (Ok: ok, Error: error);
                 },
                 ct);
@@ -641,7 +639,7 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
                 _options.QueryTimeoutMs,
                 loginId =>
                 {
-                    var ok = DaHuaMachineDocking.Distribute.SetHoliday.GetHoliday(
+                    var ok = DahuaMachineDocking.Sdk.Distribute.SetHoliday.GetHoliday(
                         loginId, groupIndex, planIndex, machine.MachineSN, out var model, out var error);
                     return (Ok: ok, Model: model, Error: error);
                 },

@@ -1,6 +1,9 @@
 ﻿using Newtonsoft.Json;
 using System.Text;
 
+namespace DahuaMachineDocking.Sdk.Method
+{
+
 
 public static class JsonHepler
 {
@@ -119,4 +122,4 @@ public static class SerializationHelper
 
         return result.ToString();
     }
-}
+}}

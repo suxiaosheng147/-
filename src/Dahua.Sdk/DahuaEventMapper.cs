@@ -1,9 +1,8 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
-using DahuaMachineDocking.WebApi.Services.EventPipeline;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using NetSDKCS;
 using System.Globalization;
 
-namespace DahuaMachineDocking.WebApi.Services
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 设备事件 SDK 结构体 → 业务模型投影（SDK 边界，事件管道不再接触 SDK 结构体）

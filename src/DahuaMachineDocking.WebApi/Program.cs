@@ -64,8 +64,8 @@ builder.Services.AddDahuaSchedule(builder.Configuration);
 builder.Services.AddDahuaTasks(builder.Configuration);
 
 // 事件：库 → 队列 → 管道（管道依赖前两者）
-builder.Services.AddDahuaEventStore(builder.Configuration);
-builder.Services.AddDahuaEventQueue(builder.Configuration);
+DahuaMachineDocking.WebApi.Modules.DahuaEventStoreModule.AddDahuaEventStore(builder.Services, builder.Configuration);
+DahuaMachineDocking.WebApi.Modules.DahuaEventQueueModule.AddDahuaEventQueue(builder.Services, builder.Configuration);
 builder.Services.AddDahuaEventPipeline(builder.Configuration);
 
 // 宿主：鉴权在控制器映射之前挂中间件

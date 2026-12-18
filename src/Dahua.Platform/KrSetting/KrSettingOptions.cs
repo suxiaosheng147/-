@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
+namespace DahuaMachineDocking.Platform.KrSetting
 {
     /// <summary>
     /// KrSetting 平台适配器配置：绑定 <c>Platform:KrSetting</c> 节

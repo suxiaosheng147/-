@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting
+namespace DahuaMachineDocking.Platform.KrSetting
 {
     /// <summary>
     /// KR 平台 HTTP 客户端：token 生成、URL 拼接与带重试请求（仅 KrSetting 适配器内部使用）

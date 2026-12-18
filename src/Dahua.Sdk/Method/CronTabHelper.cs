@@ -1,6 +1,9 @@
 ﻿using System;
 using NCrontab;
 
+namespace DahuaMachineDocking.Sdk.Method
+{
+
 public static class CronTabHelper
 {
     /// <summary>
@@ -116,4 +119,4 @@ public static class CronTabHelper
             return null;
         }
     }
-}
+}}

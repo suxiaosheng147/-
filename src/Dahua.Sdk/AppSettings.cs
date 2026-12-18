@@ -1,4 +1,4 @@
-namespace ISUPSDK.NETCore.Model
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 设备运行时配置（设备连接 / 图片存储）

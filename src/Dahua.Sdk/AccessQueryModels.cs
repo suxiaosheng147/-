@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices;
 
-namespace DahuaMachineDocking.WebApi.Dtos
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 查询单个人员/人脸（设备标识 + 人员类型 + 人员ID）

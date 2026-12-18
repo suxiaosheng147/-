@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform.Contracts
 {
     /// <summary>
     /// 平台同步入队抽象：平台层只负责"把命令转成任务描述"，实际持久化由宿主的任务队列实现。

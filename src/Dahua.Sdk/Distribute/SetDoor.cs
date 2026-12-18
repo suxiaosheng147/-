@@ -1,9 +1,9 @@
 using NetSDKCS;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     internal class SetDoor
     {

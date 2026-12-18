@@ -1,5 +1,5 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
-namespace DahuaMachineDocking.WebApi.Services.Platform
+using DahuaMachineDocking.Sdk.DeviceOps;
+namespace DahuaMachineDocking.Platform.Contracts
 {
     /// <summary>
     /// 队列模式入队抽象（平台无关）：把同步命令转成后台任务，入队成功由回执任务统一回传平台

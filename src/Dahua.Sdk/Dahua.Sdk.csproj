@@ -25,16 +25,13 @@
     <ProjectReference Include="../NetSDKCS/NetSDKCS.csproj" />
   </ItemGroup>
 
-  <!-- 移植代码的全局 using（原主项目等价配置） -->
+  <!-- SDK 底座内部各命名空间的全局 using -->
   <ItemGroup>
-    <Using Include="DaHuaMachineDocking" />
-    <Using Include="DaHuaMachineDocking.Model" />
-    <Using Include="DaHuaMachineDocking.Distribute" />
-    <Using Include="ISUPSDK.NETCore.Model" />
-    <Using Include="DahuaMachineDocking.WebApi.Dtos" />
-    <Using Include="DahuaMachineDocking.WebApi.Dtos.DeviceModels" />
-    <Using Include="DahuaMachineDocking.WebApi.DeviceOps" />
-    <Using Include="DahuaMachineDocking.WebApi.Services.EventPipeline" />
+    <Using Include="DahuaMachineDocking.Sdk" />
+    <Using Include="DahuaMachineDocking.Sdk.DeviceModels" />
+    <Using Include="DahuaMachineDocking.Sdk.DeviceOps" />
+    <Using Include="DahuaMachineDocking.Sdk.Distribute" />
+    <Using Include="DahuaMachineDocking.Sdk.Method" />
     <Using Include="Microsoft.Extensions.Logging" />
     <Using Include="Microsoft.Extensions.Configuration" />
     <Using Include="Microsoft.Extensions.Hosting" />

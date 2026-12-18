@@ -1,9 +1,8 @@
-using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using System.Runtime.InteropServices;
 using NetSDKCS;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     /// <summary>
     /// 设备侧信息查看：人员 / 卡 / 人脸。

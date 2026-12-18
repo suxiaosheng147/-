@@ -1,7 +1,7 @@
-using DaHuaMachineDocking;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Models.EventStore;
-using ISUPSDK.NETCore.Model;
+using DahuaMachineDocking.Sdk;
 using System.Globalization;
 
 namespace DahuaMachineDocking.WebApi.Services.EventPipeline

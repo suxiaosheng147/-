@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace DahuaMachineDocking.WebApi.Dtos
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 人员类型（平台口径 ↔ 设备下发前缀）

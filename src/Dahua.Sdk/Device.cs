@@ -1,5 +1,8 @@
 ﻿using NetSDKCS;
 using System.Runtime.InteropServices;
+
+namespace DahuaMachineDocking.Sdk
+{
 public class Device
 {
     public string ip = "";
@@ -55,4 +58,5 @@ public class Device
     {
         return string.Format("[{1}:{2}] {0}", sn, ip, port);
     }
+}
 }

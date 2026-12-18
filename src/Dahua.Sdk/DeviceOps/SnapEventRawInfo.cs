@@ -1,6 +1,6 @@
-using ISUPSDK.NETCore.Model;
+using DahuaMachineDocking.Sdk;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备原始事件结构体快照（<c>NET_DEV_EVENT_ACCESS_CTL_INFO</c> 的全字段投影）

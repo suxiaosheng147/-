@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace DahuaMachineDocking.WebApi.Dtos.DeviceModels
+namespace DahuaMachineDocking.Sdk.DeviceModels
 {
     /// <summary>人员操作方法（设备侧口径）</summary>
     public enum PersonMethod

@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform.KrSetting
 {
     /// <summary>「设备 → 远程主机」绑定推送请求体（KR 平台协议 DTO）。</summary>
     public sealed class RemoteServiceConfigPushRequest

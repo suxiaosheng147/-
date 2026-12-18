@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Services;
 
-namespace DahuaMachineDocking.Customize
+namespace DahuaMachineDocking.WebApi.Customize
 {
     /// <summary>
     /// 设备看门狗：周期主动探活。

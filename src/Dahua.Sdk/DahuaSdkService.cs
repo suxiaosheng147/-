@@ -1,9 +1,7 @@
-using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.DeviceOps;
-using DahuaMachineDocking.WebApi.Options;
-using DaHuaMachineDocking.Distribute;
-using DaHuaMachineDocking.Model;
-using ISUPSDK.NETCore.Model;
+using DahuaMachineDocking.Sdk.DeviceOps;
+using DahuaMachineDocking.Sdk.Distribute;
+using DahuaMachineDocking.Sdk;
+using DahuaMachineDocking.Sdk;
 using NetSDKCS;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -11,7 +9,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 
-namespace DahuaMachineDocking.WebApi.Services
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 大华设备接入服务（单例）。

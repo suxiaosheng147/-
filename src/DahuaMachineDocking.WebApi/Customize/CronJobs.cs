@@ -1,8 +1,8 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Services;
-using DahuaMachineDocking.WebApi.Services.Platform;
+using DahuaMachineDocking.Platform;
 
-namespace DaHuaMachineDocking.Customize
+namespace DahuaMachineDocking.WebApi.Customize
 {
     /// <summary>
     /// Customize 定时任务基类：用 CronJobScheduler + NCrontab 按周期触发，遍历所有在线设备。

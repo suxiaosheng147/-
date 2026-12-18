@@ -1,4 +1,4 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
 
@@ -28,7 +28,7 @@ namespace DahuaMachineDocking.WebApi.Modules
 
             // 静态配置项（只初始化一次）：时区偏移、慢调用阈值、错误映射
             DeviceTime.Configure(timeOptions.ResolveOffset());
-            DaHuaMachineDocking.Distribute.SdkGuard.Configure(deviceOpsOptions);
+            DahuaMachineDocking.Sdk.Distribute.SdkGuard.Configure(deviceOpsOptions);
             SdkErrorCatalog.Configure(deviceOpsOptions);
 
             LogHelper.Info($"设备交互层已配置：时间偏移 {DeviceTime.Offset}，慢调用阈值 {deviceOpsOptions.SlowCallThresholdMs}ms，" +

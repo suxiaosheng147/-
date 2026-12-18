@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备交互结果分类。用于统一表达"为什么失败、能不能重试"，

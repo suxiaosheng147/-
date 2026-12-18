@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace DahuaMachineDocking.WebApi.Dtos.DeviceModels
+namespace DahuaMachineDocking.Sdk.DeviceModels
 {
     /// <summary>处理结果明细：设备下发口径</summary>
     public class returnErrorModel

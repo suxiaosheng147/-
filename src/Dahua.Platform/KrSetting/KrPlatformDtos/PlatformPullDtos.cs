@@ -2,7 +2,7 @@ using Newtonsoft.Json;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos
+namespace DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos
 {
     /// <summary>人员操作方法（平台口径）</summary>
     public enum PersonMethod

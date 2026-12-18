@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos
+namespace DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos
 {
     /// <summary>假日计划数据（平台口径）</summary>
     public class HolidayPeriodData

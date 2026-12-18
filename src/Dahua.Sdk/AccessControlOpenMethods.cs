@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.EventPipeline
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>开门方式大类（由设备 <c>emOpenMethod</c> 归并）</summary>
     public enum AccessControlMethodKind

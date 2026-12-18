@@ -1,8 +1,8 @@
-using DahuaMachineDocking.WebApi.Services.Platform;
-using DahuaMachineDocking.WebApi.Services.Platform.KrSetting;
-using ISUPSDK.NETCore.Model;
+using DahuaMachineDocking.Platform;
+using DahuaMachineDocking.Platform.KrSetting;
+using DahuaMachineDocking.Sdk;
 
-namespace DahuaMachineDocking.WebApi.Modules
+namespace DahuaMachineDocking.Platform
 {
     /// <summary>
     /// 统一平台对接模块：按 <c>Platform:Provider</c> 注册平台适配器与通用同步编排

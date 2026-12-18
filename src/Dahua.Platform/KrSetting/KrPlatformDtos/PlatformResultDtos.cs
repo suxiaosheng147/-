@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos
+namespace DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos
 {
     /// <summary>处理结果明细（平台回执口径）</summary>
     public class returnErrorModel

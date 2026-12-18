@@ -245,7 +245,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 
         /// <summary>按条件查询（返回当前页与总数）。</summary>
         public async Task<(IReadOnlyList<AcsEventRecord> Items, long Total)> QueryAsync(
-            AcsEventQuery query,
+            Models.EventStore.AcsEventQuery query,
             CancellationToken ct = default)
         {
             await using var db = await _factory.CreateDbContextAsync(ct);

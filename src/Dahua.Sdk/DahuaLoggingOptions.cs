@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Options
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 日志与清理配置（配置节 <c>Dahua:Logging</c>）。

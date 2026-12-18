@@ -1,8 +1,8 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
 
-namespace DahuaMachineDocking.Customize
+namespace DahuaMachineDocking.WebApi.Customize
 {
     /// <summary>
     /// Customize：设备校时定时任务。

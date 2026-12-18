@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform.Contracts
 {
     /// <summary>
     /// 统一第三方平台对接契约：每个平台提供一个实现（如 KrSetting）。

@@ -1,4 +1,4 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Models.EventStore;
 using DahuaMachineDocking.WebApi.Options;
 using System.Collections.Concurrent;

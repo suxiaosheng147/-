@@ -1,6 +1,5 @@
-using DahuaMachineDocking.WebApi.Options;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备墙钟的判定与换算（纯计算，不碰 SDK）。

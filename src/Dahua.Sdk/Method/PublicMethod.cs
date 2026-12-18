@@ -2,6 +2,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+namespace DahuaMachineDocking.Sdk.Method
+{
+
 /// <summary>
 /// 公共方法
 /// </summary>
@@ -94,4 +97,5 @@ public class PublicMethod
     }
 
 
+}
 }

@@ -1,7 +1,7 @@
 using DahuaMachineDocking.WebApi.Data;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
-using DahuaMachineDocking.WebApi.Services.Platform;
+using DahuaMachineDocking.Platform;
 using DahuaMachineDocking.WebApi.Services.Tasks;
 using Microsoft.EntityFrameworkCore;
 

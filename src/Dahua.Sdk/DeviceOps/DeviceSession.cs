@@ -1,7 +1,6 @@
-using DahuaMachineDocking.WebApi.Options;
 using System.Collections.Concurrent;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 单台设备的交互会话：把"同一设备的 SDK 调用"串行化，并统一超时、异常与错误分类。

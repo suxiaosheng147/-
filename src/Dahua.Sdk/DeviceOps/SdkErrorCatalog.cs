@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// SDK 错误归一：把 <c>NETClient.GetLastError()</c> 的文本（以及常见 SDK 错误码）
@@ -17,7 +17,7 @@ namespace DahuaMachineDocking.WebApi.DeviceOps
         private static volatile Dictionary<string, DeviceErrorCode> _customMap = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>按配置加载自定义映射（启动时调用一次）。</summary>
-        public static void Configure(DahuaMachineDocking.WebApi.Options.DeviceOpsOptions options)
+        public static void Configure(DahuaMachineDocking.Sdk.DeviceOpsOptions options)
         {
             var map = new Dictionary<string, DeviceErrorCode>(StringComparer.OrdinalIgnoreCase);
 

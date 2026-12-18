@@ -1,4 +1,4 @@
-using DahuaMachineDocking.WebApi.Services.Platform;
+using DahuaMachineDocking.Platform;
 
 namespace DahuaMachineDocking.WebApi.Services
 {

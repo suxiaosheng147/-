@@ -70,16 +70,33 @@
     </None>
   </ItemGroup>
 
-  <!-- 移植代码的命名空间是 DaHuaMachineDocking（大写 H），与本项目自身的 DahuaMachineDocking.WebApi 区分开 -->
+  <!-- 全部命名空间的全局 using（宿主自身 + SDK 底座 + 平台业务） -->
   <ItemGroup>
-    <Using Include="DaHuaMachineDocking" />
-    <Using Include="DaHuaMachineDocking.Model" />
-    <Using Include="DaHuaMachineDocking.Distribute" />
-    <Using Include="DaHuaMachineDocking.Customize" />
-    <Using Include="DahuaMachineDocking.Customize" />
-    <Using Include="ISUPSDK.NETCore.Model" />
-    <!-- 设备侧 DTO（平台无关）：与 Legacy 同名类型由全局 using 解析；平台侧通过 alias 区分 -->
-    <Using Include="DahuaMachineDocking.WebApi.Dtos.DeviceModels" />
+    <!-- 宿主自身 -->
+    <Using Include="DahuaMachineDocking.WebApi.Dtos" />
+    <Using Include="DahuaMachineDocking.WebApi.Options" />
+    <Using Include="DahuaMachineDocking.WebApi.Modules" />
+    <Using Include="DahuaMachineDocking.WebApi.Services" />
+    <Using Include="DahuaMachineDocking.WebApi.Customize" />
+    <Using Include="DahuaMachineDocking.WebApi.Services.EventPipeline" />
+    <Using Include="DahuaMachineDocking.WebApi.Services.Queue" />
+    <Using Include="DahuaMachineDocking.WebApi.Services.Auth" />
+    <Using Include="DahuaMachineDocking.WebApi.Services.ConfigSeed" />
+    <Using Include="DahuaMachineDocking.WebApi.Models.EventStore" />
+    <Using Include="DahuaMachineDocking.WebApi.Models.Auth" />
+    <Using Include="DahuaMachineDocking.WebApi.Data" />
+    <Using Include="DahuaMachineDocking.WebApi.Data.EventStore" />
+    <Using Include="DahuaMachineDocking.WebApi.Data.Auth" />
+    <!-- SDK 底座 -->
+    <Using Include="DahuaMachineDocking.Sdk" />
+    <Using Include="DahuaMachineDocking.Sdk.DeviceModels" />
+    <Using Include="DahuaMachineDocking.Sdk.DeviceOps" />
+    <Using Include="DahuaMachineDocking.Sdk.Distribute" />
+    <Using Include="DahuaMachineDocking.Sdk.Method" />
+    <!-- 平台业务 -->
+    <Using Include="DahuaMachineDocking.Platform" />
+    <Using Include="DahuaMachineDocking.Platform.Contracts" />
+    <Using Include="DahuaMachineDocking.Platform.KrSetting" />
   </ItemGroup>
 
   <!-- 分层引用：SDK 底座 → 平台业务 → 宿主（本项目）；四个项目在 src/ 下平级 -->

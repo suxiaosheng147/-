@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     /// <summary>
     /// SDK 调用守卫 —— Distribute 层的最后一道防线。
@@ -23,7 +23,7 @@ namespace DaHuaMachineDocking.Distribute
         }
 
         /// <summary>按配置初始化（启动时调用一次）。</summary>
-        public static void Configure(DahuaMachineDocking.WebApi.Options.DeviceOpsOptions options)
+        public static void Configure(DahuaMachineDocking.Sdk.DeviceOpsOptions options)
             => SlowCallThresholdMs = options.SlowCallThresholdMs;
 
         /// <summary>

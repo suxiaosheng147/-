@@ -1,5 +1,5 @@
-﻿using DaHuaMachineDocking;
-using ISUPSDK.NETCore.Model;
+﻿using DahuaMachineDocking.Sdk;
+using DahuaMachineDocking.Sdk;
 using NetSDKCS;
 using Newtonsoft.Json;
 using System.Collections.Specialized;
@@ -10,6 +10,9 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
+
+namespace DahuaMachineDocking.Sdk.Method
+{
 public class Common
 {
     /// <summary>
@@ -712,4 +715,5 @@ public class Common
         return path;
     }
 
+}
 }

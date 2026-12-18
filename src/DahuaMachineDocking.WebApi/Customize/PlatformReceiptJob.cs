@@ -1,11 +1,11 @@
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
-using DahuaMachineDocking.WebApi.Services.Platform;
-using DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos;
+using DahuaMachineDocking.Platform;
+using DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos;
 using System.Text.Json;
 
-namespace DahuaMachineDocking.Customize
+namespace DahuaMachineDocking.WebApi.Customize
 {
     /// <summary>
     /// Customize：队列模式 · 平台回执定时任务。

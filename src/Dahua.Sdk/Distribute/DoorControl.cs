@@ -1,7 +1,7 @@
 using NetSDKCS;
 using System.Runtime.InteropServices;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     /// <summary>
     /// 门禁远程控制：开门 / 关门 / 门状态。

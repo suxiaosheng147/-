@@ -1,6 +1,5 @@
-using DahuaMachineDocking.WebApi.Dtos;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 门禁设备业务门面：统一走 <see cref="DeviceSession"/>（按设备串行 + 超时 + 错误归一），

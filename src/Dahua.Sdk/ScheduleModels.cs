@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace DahuaMachineDocking.WebApi.Dtos
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 时间计划相关接口（周计划 / 假日组 + 假日计划）的请求与响应模型。

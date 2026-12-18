@@ -1,7 +1,6 @@
-using DahuaMachineDocking.WebApi.Options;
 using System.Collections.Concurrent;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备能力标注（按设备 SN 缓存）。

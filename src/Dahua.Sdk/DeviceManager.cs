@@ -1,7 +1,7 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using System.Collections.Concurrent;
 
-namespace DahuaMachineDocking.WebApi.Services
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 在线设备池（线程安全）。

@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 
+namespace DahuaMachineDocking.Sdk.Method
+{
+
 /// <summary>
 /// 静态日志入口：给静态类 / SDK 回调等无法注入 <see cref="ILogger{T}"/> 的调用点使用。
 ///
@@ -96,4 +99,5 @@ public static class LogHelper
             Pending.Enqueue((platform, write));
         }
     }
+}
 }

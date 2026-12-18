@@ -1,8 +1,6 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
-using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.Sdk.DeviceOps;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform
 {
     /// <summary>
     /// 队列模式入队封装：把统一同步命令转成入队请求（平台无关），

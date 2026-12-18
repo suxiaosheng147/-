@@ -1,6 +1,6 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform.Contracts
 {
     /// <summary>
     /// 平台同步通用编排：按适配器给出的概览与步骤，依次拉取变更、调用设备门面执行、回执平台。

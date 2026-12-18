@@ -1,10 +1,9 @@
 using NetSDKCS;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using System.Runtime.InteropServices;
 using System.Text;
-using DahuaMachineDocking.WebApi.Dtos;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     /// <summary>
     /// 假日组 + 假日计划读写。

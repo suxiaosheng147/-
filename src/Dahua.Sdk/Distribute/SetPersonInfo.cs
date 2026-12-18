@@ -1,9 +1,9 @@
 using NetSDKCS;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using System;
 using System.Runtime.InteropServices;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     internal class SetPersonInfo
     {

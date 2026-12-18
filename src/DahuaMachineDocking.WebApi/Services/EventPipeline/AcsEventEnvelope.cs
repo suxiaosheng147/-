@@ -1,5 +1,5 @@
 using DahuaMachineDocking.WebApi.Data.EventStore;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Models.EventStore;
 using System.Text.Json;
 
@@ -374,7 +374,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
         /// </para>
         /// </summary>
         public static AcsEventEnvelope FromCardRecord(
-            DaHuaMachineDocking.Distribute.DoorRecordRawInfo raw,
+            DahuaMachineDocking.Sdk.Distribute.DoorRecordRawInfo raw,
             string source)
         {
             var deviceId = (raw.DeviceSn ?? string.Empty).Trim();

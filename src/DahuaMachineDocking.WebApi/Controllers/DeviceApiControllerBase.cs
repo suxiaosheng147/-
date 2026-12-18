@@ -1,4 +1,4 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Services;

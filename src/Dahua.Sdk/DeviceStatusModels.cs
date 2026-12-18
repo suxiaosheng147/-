@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Dtos
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>门禁运行状态（对外枚举，避免暴露 SDK 枚举）。</summary>
     public enum DoorRunningState

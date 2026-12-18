@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备交互计数（进程内）：总量、失败量、按错误分类分布、慢调用 Top N。

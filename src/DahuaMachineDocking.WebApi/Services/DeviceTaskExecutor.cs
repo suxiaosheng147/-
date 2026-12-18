@@ -1,6 +1,6 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Services.Platform;
+using DahuaMachineDocking.Platform;
 using System.Text.Json;
 
 namespace DahuaMachineDocking.WebApi.Services
@@ -534,7 +534,7 @@ namespace DahuaMachineDocking.WebApi.Services
             return BatchResult(machine, details, succeeded);
         }
 
-        private static BatchItemResult ToItemResult(string key, bool success, string? message, DeviceOps.DeviceErrorCode code)
+        private static BatchItemResult ToItemResult(string key, bool success, string? message, DeviceErrorCode code)
             => new()
             {
                 Key = key,

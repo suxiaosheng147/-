@@ -1,6 +1,6 @@
-using DaHuaMachineDocking;
+using DahuaMachineDocking.Sdk;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform.Contracts
 {
     /// <summary>人员同步批次（按类别流式产出，恢复"每类拉取→执行→回执"粒度）</summary>
     public sealed class PersonBatch

@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Options
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 设备交互（DeviceOps）配置（配置节 <c>Dahua:DeviceOps</c>）。

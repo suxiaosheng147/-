@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 using NetSDKCS;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     /// <summary>设备上的报警记录（门禁报警 / 恶意开门等）。</summary>
     public sealed class AlarmRecordInfo

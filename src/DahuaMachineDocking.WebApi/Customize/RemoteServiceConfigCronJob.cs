@@ -1,6 +1,6 @@
 using DahuaMachineDocking.WebApi.Services;
 
-namespace DahuaMachineDocking.Customize
+namespace DahuaMachineDocking.WebApi.Customize
 {
     /// <summary>
     /// Customize：远程服务配置上报定时任务。

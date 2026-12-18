@@ -1,6 +1,6 @@
-using DahuaMachineDocking.WebApi.DeviceOps;
+using DahuaMachineDocking.Sdk.DeviceOps;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform.Contracts
 {
     /// <summary>
     /// 平台同步命令 → 设备门面调用（统一编排单条命令的设备侧执行）

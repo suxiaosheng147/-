@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Dtos
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 设备消息任务类型（设备任务语义，底座定义，宿主与平台共用）。

@@ -3,6 +3,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
+namespace DahuaMachineDocking.Sdk.Method
+{
+
 /// <summary>
 /// 加密解密
 /// </summary>
@@ -100,4 +103,4 @@ public class Security
 
         return Encoding.UTF8.GetString(listByte.ToArray());
     }
-}
+}}

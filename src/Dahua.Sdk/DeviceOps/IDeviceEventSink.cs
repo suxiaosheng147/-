@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备门禁事件出口：SDK 回调线程完成投影（<see cref="SnapEventRawInfo"/> + 抓拍图）后，

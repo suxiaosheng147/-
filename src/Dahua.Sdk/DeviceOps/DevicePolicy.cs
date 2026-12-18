@@ -1,6 +1,6 @@
 using NetSDKCS;
 
-namespace DahuaMachineDocking.WebApi.DeviceOps
+namespace DahuaMachineDocking.Sdk.DeviceOps
 {
     /// <summary>
     /// 设备业务规则（纯函数）：错误码文案、有效期、星期映射、时间解析

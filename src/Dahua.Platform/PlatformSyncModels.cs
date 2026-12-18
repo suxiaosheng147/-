@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Dtos
+namespace DahuaMachineDocking.Platform
 {
     /// <summary>
     /// 队列模式下任务的回执通道：决定一批任务结束后用哪个平台接口、哪种报文回传结果。

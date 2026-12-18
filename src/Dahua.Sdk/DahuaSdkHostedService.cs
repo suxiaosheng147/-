@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 托管大华 SDK 服务：应用启动时初始化 SDK 并开启设备主动注册监听，应用停止时释放资源。

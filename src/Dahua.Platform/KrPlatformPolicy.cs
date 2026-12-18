@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Services.Platform
+namespace DahuaMachineDocking.Platform
 {
     /// <summary>
     /// KR 平台规则（业务层）：平台人员类型 → 设备侧用户 ID 前缀。

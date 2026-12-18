@@ -2,7 +2,7 @@ using Newtonsoft.Json;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 
-namespace DahuaMachineDocking.WebApi.Services.Platform.KrSetting.KrPlatformDtos
+namespace DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos
 {
     public class UpdateData<T>
     {

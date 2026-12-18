@@ -1,12 +1,12 @@
-using DaHuaMachineDocking.Model;
-using DahuaMachineDocking.WebApi.DeviceOps;
-using ISUPSDK.NETCore.Model;
+using DahuaMachineDocking.Sdk;
+using DahuaMachineDocking.Sdk.DeviceOps;
+using DahuaMachineDocking.Sdk;
 using NetSDKCS;
 using System.Runtime.InteropServices;
 using System.Security.Policy;
 using System.Text;
 
-namespace DaHuaMachineDocking.Distribute
+namespace DahuaMachineDocking.Sdk.Distribute
 {
     /// <summary>
     /// 设备门禁刷卡记录的结构体快照（<c>NET_RECORDSET_ACCESS_CTL_CARDREC</c> 投影）。
@@ -116,7 +116,7 @@ namespace DaHuaMachineDocking.Distribute
             {
                 var time = info.stuTime.ToDateTime();
                 deviceTime = time.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
-                localTime = DahuaMachineDocking.WebApi.DeviceOps.DeviceTime.ToLocal(time)
+                localTime = DahuaMachineDocking.Sdk.DeviceOps.DeviceTime.ToLocal(time)
                     .ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
             }
             catch (Exception)

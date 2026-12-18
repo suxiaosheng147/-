@@ -1,4 +1,4 @@
-namespace DaHuaMachineDocking
+namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
     /// 人员在设备上的门权限。

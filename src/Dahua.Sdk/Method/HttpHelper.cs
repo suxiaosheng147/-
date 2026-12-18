@@ -3,6 +3,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 
+namespace DahuaMachineDocking.Sdk.Method
+{
+
 /// <summary>
 /// .NET Core 控制台专用 HTTP 请求工具类（线程安全、支持取消、指数退避重试）
 /// </summary>
@@ -229,4 +232,5 @@ public static class HttpHelper
     }
 
     #endregion
+}
 }
