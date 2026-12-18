@@ -1,0 +1,192 @@
+using ISUPSDK.NETCore.Model;
+
+namespace DahuaMachineDocking.WebApi.DeviceOps
+{
+    /// <summary>
+    /// 设备原始事件结构体快照（<c>NET_DEV_EVENT_ACCESS_CTL_INFO</c> 的全字段投影）
+    ///
+    /// <para>
+    /// <c>NET_DEV_EVENT_ACCESS_CTL_INFO</c> 是 SDK 的 P/Invoke 结构体（public field、含嵌套结构），
+    /// Newtonsoft / System.Text.Json 默认都不序列化字段，所以这里转成属性模型。
+    /// 它同时充当<b>原始报文</b>：序列化后写进事件库的 <c>Payload</c> 列，
+    /// 排查/对账时可直接看到设备上报的每一个字段。
+    /// </para>
+    /// <para>
+    /// 明确<b>不落库</b>：<c>szPwd</c>（开门密码）、<c>byReserved</c> / <c>bReserved1</c>（对齐字节），
+    /// 以及与门禁业务无关的大嵌套（<c>stuObject</c> / <c>stuFileInfo</c> / <c>stuImageInfo</c> /
+    /// <c>stuCustomWorkerInfo</c> / <c>stuManTemperatureInfo</c> / <c>stuCompanionInfo</c> / <c>stuTestResult</c>）。
+    /// </para>
+    /// </summary>
+    public sealed class SnapEventRawInfo
+    {
+        /// <summary>设备标识（MachineSN）</summary>
+        public string DeviceId { get; set; } = string.Empty;
+
+        /// <summary>门通道号（<c>nChannelID</c>）</summary>
+        public int ChannelId { get; set; }
+
+        /// <summary>门禁名称（<c>szName</c>）</summary>
+        public string ChannelName { get; set; } = string.Empty;
+
+        /// <summary>设备时间戳，毫秒（<c>PTS</c>）</summary>
+        public double Pts { get; set; }
+
+        /// <summary>刷卡/认证结果（SDK <c>bStatus</c>：true 成功 / false 失败）</summary>
+        public bool Status { get; set; }
+
+        /// <summary>门禁事件类型（<c>EM_ACCESS_CTL_EVENT_TYPE</c>）</summary>
+        public int EventType { get; set; }
+
+        /// <summary>卡类型（<c>EM_A_NET_ACCESSCTLCARD_TYPE</c>）</summary>
+        public int CardType { get; set; }
+
+        /// <summary>开门方式（<c>EM_ACCESS_DOOROPEN_METHOD</c>）</summary>
+        public int OpenMethod { get; set; }
+
+        /// <summary>卡号（设备上报的 16 进制原文）</summary>
+        public string CardNo { get; set; } = string.Empty;
+
+        /// <summary>人员 ID（<c>szUserID</c>，含 <c>-设备SN</c> 后缀的设备原文）</summary>
+        public string UserId { get; set; } = string.Empty;
+
+        /// <summary>门读卡器 ID（<c>szReaderID</c>）</summary>
+        public string ReaderId { get; set; } = string.Empty;
+
+        /// <summary>设备抓拍照片地址（<c>szSnapURL</c>）</summary>
+        public string SnapUrl { get; set; } = string.Empty;
+
+        /// <summary>刷卡记录编号（<c>nPunchingRecNo</c>）</summary>
+        public int PunchingRecNo { get; set; }
+
+        /// <summary>抓图张数（<c>nNumbers</c>）</summary>
+        public int PictureCount { get; set; }
+
+        /// <summary>图片序号（<c>byImageIndex</c>）</summary>
+        public int ImageIndex { get; set; }
+
+        /// <summary>抓图标志位（<c>dwSnapFlagMask</c>）</summary>
+        public long SnapFlagMask { get; set; }
+
+        /// <summary>考勤状态（<c>emAttendanceState</c>）</summary>
+        public int AttendanceState { get; set; }
+
+        /// <summary>设备侧事件 ID（<c>nEventID</c>）</summary>
+        public int DeviceEventId { get; set; }
+
+        /// <summary>开门操作码（<c>nErrorCode</c>，配合 Status 使用；0 = 没有错误）</summary>
+        public int ErrorCode { get; set; }
+
+        /// <summary>设备 UTC 时间（<c>yyyy-MM-dd HH:mm:ss.fff</c>）</summary>
+        public string UtcTime { get; set; } = string.Empty;
+
+        /// <summary>设备 RealUTC 时间（同格式，可为空）</summary>
+        public string? RealUtcTime { get; set; }
+
+        /// <summary>北京时间（设备 UTC + <c>Dahua:Time:TimeZone</c> 偏移，便于直接阅读）</summary>
+        public string LocalTime { get; set; } = string.Empty;
+
+        /// <summary>北京时间（RealUTC 口径，可为空）</summary>
+        public string? RealLocalTime { get; set; }
+
+        #region 结构体其余业务字段（补充成"完整原始报文"）
+
+        /// <summary>班级（<c>szClassNumber</c>）</summary>
+        public string ClassNumber { get; set; } = string.Empty;
+
+        /// <summary>班级扩展（<c>szClassNumberEx</c>）</summary>
+        public string ClassNumberEx { get; set; } = string.Empty;
+
+        /// <summary>电话（<c>szPhoneNumber</c>）</summary>
+        public string PhoneNumber { get; set; } = string.Empty;
+
+        /// <summary>卡命名（<c>szCardName</c>）</summary>
+        public string CardName { get; set; } = string.Empty;
+
+        /// <summary>卡命名扩展（<c>szCardNameEx</c>）</summary>
+        public string CardNameEx { get; set; } = string.Empty;
+
+        /// <summary>目标识别相似度 0~100（<c>uSimilarity</c>）</summary>
+        public uint Similarity { get; set; }
+
+        /// <summary>图片信息数量（<c>nImageInfoCount</c>）</summary>
+        public int ImageInfoCount { get; set; }
+
+        /// <summary>证号（<c>szCitizenIDNo</c>）</summary>
+        public string CitizenIdNo { get; set; } = string.Empty;
+
+        /// <summary>证件姓名（<c>szCitizenName</c>）</summary>
+        public string CitizenName { get; set; } = string.Empty;
+
+        /// <summary>事件组 ID（<c>nGroupID</c>）</summary>
+        public uint GroupId { get; set; }
+
+        /// <summary>陪同者卡号个数（<c>nCompanionCardCount</c>）</summary>
+        public int CompanionCardCount { get; set; }
+
+        /// <summary>陪同者卡号（<c>szCompanionCards</c>，设备原始拼接文本）</summary>
+        public string CompanionCards { get; set; } = string.Empty;
+
+        /// <summary>是否采集卡片（<c>emCardState</c>）</summary>
+        public int CardState { get; set; }
+
+        /// <summary>结构体里的设备序列号（<c>szSN</c>）</summary>
+        public string StructDeviceSn { get; set; } = string.Empty;
+
+        /// <summary>结构体里的设备 ID（<c>szDeviceID</c>）</summary>
+        public string StructDeviceId { get; set; } = string.Empty;
+
+        /// <summary>帽子类型（<c>emHatStyle</c>）</summary>
+        public int HatStyle { get; set; }
+
+        /// <summary>帽子颜色（<c>emHatColor</c>）</summary>
+        public int HatColor { get; set; }
+
+        /// <summary>梯控触发者（<c>emLiftCallerType</c>）</summary>
+        public int LiftCallerType { get; set; }
+
+        /// <summary>口罩状态（<c>emMask</c>）</summary>
+        public int MaskState { get; set; }
+
+        /// <summary>人脸序号（<c>nFaceIndex</c>）</summary>
+        public uint FaceIndex { get; set; }
+
+        /// <summary>宿舍号（<c>szDormitoryNo</c>）</summary>
+        public string DormitoryNo { get; set; } = string.Empty;
+
+        /// <summary>学号（<c>szStudentNo</c>）</summary>
+        public string StudentNo { get; set; } = string.Empty;
+
+        /// <summary>人员类型（<c>emUserType</c>）</summary>
+        public int UserType { get; set; }
+
+        /// <summary>RealUTC 是否有效（<c>bRealUTC</c>）</summary>
+        public bool RealUtcValid { get; set; }
+
+        /// <summary>二维码（<c>szQRCode</c>）</summary>
+        public string QRCode { get; set; } = string.Empty;
+
+        /// <summary>单位名称（<c>szCompanyName</c>）</summary>
+        public string CompanyName { get; set; } = string.Empty;
+
+        /// <summary>人脸比对分值（<c>nScore</c>）</summary>
+        public int Score { get; set; }
+
+        /// <summary>人脸比对结果（<c>emFaceCheck</c>）</summary>
+        public int FaceCheck { get; set; }
+
+        /// <summary>楼栋编号（<c>nBlockId</c>）</summary>
+        public uint BlockId { get; set; }
+
+        /// <summary>区域/标段（<c>szSection</c>）</summary>
+        public string Section { get; set; } = string.Empty;
+
+        /// <summary>工种（<c>szWorkClass</c>）</summary>
+        public string WorkClass { get; set; } = string.Empty;
+
+        /// <summary>人员唯一标识（<c>szUserUniqueID</c>）</summary>
+        public string UserUniqueId { get; set; } = string.Empty;
+
+        #endregion
+    }
+
+}

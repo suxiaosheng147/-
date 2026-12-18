@@ -3,9 +3,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.9.34714.143
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DahuaMachineDocking.WebApi", "DahuaMachineDocking.WebApi.csproj", "{B793A78C-F19B-457A-B0E5-68A5B5D1E75D}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DahuaMachineDocking.WebApi", "src\DahuaMachineDocking.WebApi\DahuaMachineDocking.WebApi.csproj", "{B793A78C-F19B-457A-B0E5-68A5B5D1E75D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetSDKCS", "NetSDKCS\NetSDKCS.csproj", "{BAC08128-0149-4570-86A4-8C29C1E0B564}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetSDKCS", "src\NetSDKCS\NetSDKCS.csproj", "{BAC08128-0149-4570-86A4-8C29C1E0B564}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dahua.Sdk", "src\Dahua.Sdk\Dahua.Sdk.csproj", "{1CFABAA3-0F4E-406B-AE2F-D3583F838467}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dahua.Platform", "src\Dahua.Platform\Dahua.Platform.csproj", "{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -41,6 +45,30 @@ Global
 		{BAC08128-0149-4570-86A4-8C29C1E0B564}.Release|x64.Build.0 = Release|Any CPU
 		{BAC08128-0149-4570-86A4-8C29C1E0B564}.Release|x86.ActiveCfg = Release|Any CPU
 		{BAC08128-0149-4570-86A4-8C29C1E0B564}.Release|x86.Build.0 = Release|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Debug|x64.Build.0 = Debug|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Debug|x86.Build.0 = Debug|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Release|x64.ActiveCfg = Release|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Release|x64.Build.0 = Release|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Release|x86.ActiveCfg = Release|Any CPU
+		{1CFABAA3-0F4E-406B-AE2F-D3583F838467}.Release|x86.Build.0 = Release|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Debug|x64.Build.0 = Debug|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Debug|x86.Build.0 = Debug|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Release|x64.ActiveCfg = Release|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Release|x64.Build.0 = Release|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Release|x86.ActiveCfg = Release|Any CPU
+		{A44CD07A-E3D2-4F3E-A807-AE3EE24DA56E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

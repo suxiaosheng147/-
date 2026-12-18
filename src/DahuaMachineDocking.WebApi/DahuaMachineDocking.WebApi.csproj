@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DahuaMachineDocking.WebApi</RootNamespace>
+    <AssemblyName>DahuaMachineDocking.WebApi</AssemblyName>
+    <!-- 支持三种部署方式：Windows 服务 / 计划任务 / IIS。
+         IIS 场景走进程外托管，把大华原生 dll 隔离在独立 dotnet 进程里。 -->
+    <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
+    <!-- 告警策略：只保留移植代码/SDK 生成代码无法在业务侧修复的项。
+         - CS15xx / CS0419：移植的 SDK 封装里 XML 注释格式问题（开了文档生成后才校验）
+         - CS86xx：移植的 Model 与 SDK 结构体在 Nullable 启用下的可空性告警（数百处，属独立治理工程）
+         - CS0649/CS0169：SDK 自动生成结构体里未赋值的保留字段
+         - CS1998：移植代码里的 async 无 await；SYSLIB0022/23：旧加密 API；CA1416：Windows-only P/Invoke
+         未使用变量（CS0168/CS0219）已修复，不再豁免。 -->
+    <NoWarn>$(NoWarn);CS1570;CS1571;CS1572;CS1573;CS1574;CS1580;CS1584;CS1587;CS1591;CS0419;CS1998;CS8600;CS8601;CS8602;CS8603;CS8604;CS8605;CS8618;CS8625;CS8632;CS0649;CS0169;SYSLIB0022;SYSLIB0023;CA1416</NoWarn>
+    <!-- 生成 XML 文档，Swagger UI 才能显示字段与接口的中文说明 -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- 大华 NetSDKCS 的结构体保留字节按指针宽度裁剪（NetSDKStruct.cs 里的 #if WINDOWS_X64 || LINUX_X64 分支）。
+         必须定义 WINDOWS_X64：NativeDlls/dhnetsdk.dll 是 x64，而默认分支是 32 位布局，
+         会让 NET_ACCESS_USER_INFO 等结构多出 8 字节（6848 vs 6840）。单条读写只用到结构头部不受影响，
+         但按 Marshal.SizeOf 步进解析 DoFindUserInfo 返回的人员数组时，第一条正确、后续条目字段全部错位。
+         本服务只部署在 64 位 Windows 进程（Windows 服务 / 计划任务 / 64 位 IIS 应用池）。 -->
+    <DefineConstants>$(DefineConstants);WINDOWS_X64</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 日志：全进程唯一出口是 NLog（nlog.config） -->
+    <PackageReference Include="NLog.Web.AspNetCore" Version="6.2.2" />
+    <PackageReference Include="NCrontab.Signed" Version="3.3.3" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="SkiaSharp" Version="3.116.1" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.7" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.4.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.11" />
+    <!-- 任务库 / 事件库 / 鉴权库可切 MySQL（配置 Dahua:TaskQueue:Provider=MySql 时启用） -->
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.3" />
+    <!-- 事件队列：MSMQ（Windows 消息队列，走 mqrt.dll）-->
+    <PackageReference Include="Experimental.System.Messaging" Version="1.1.0" />
+    <!-- 事件队列：RabbitMQ（AMQP 0-9-1）-->
+    <PackageReference Include="RabbitMQ.Client" Version="6.8.1" />
+    <!-- Windows 服务托管支持（AddWindowsService）：设置内容根 + 写 Windows 事件日志 -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="nlog.config">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- 内置静态页面（wwwroot/events.html）：随生成复制到输出目录，
+       保证以 bin 目录为工作目录启动时（服务/计划任务）也能访问。 -->
+  <ItemGroup>
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 大华原生依赖：由 P/Invoke 在运行时加载，必须与程序集同目录 -->
+  <ItemGroup>
+    <None Include="NativeDlls\*.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
+
+  <!-- 移植代码的命名空间是 DaHuaMachineDocking（大写 H），与本项目自身的 DahuaMachineDocking.WebApi 区分开 -->
+  <ItemGroup>
+    <Using Include="DaHuaMachineDocking" />
+    <Using Include="DaHuaMachineDocking.Model" />
+    <Using Include="DaHuaMachineDocking.Distribute" />
+    <Using Include="DaHuaMachineDocking.Customize" />
+    <Using Include="DahuaMachineDocking.Customize" />
+    <Using Include="ISUPSDK.NETCore.Model" />
+    <!-- 设备侧 DTO（平台无关）：与 Legacy 同名类型由全局 using 解析；平台侧通过 alias 区分 -->
+    <Using Include="DahuaMachineDocking.WebApi.Dtos.DeviceModels" />
+  </ItemGroup>
+
+  <!-- 分层引用：SDK 底座 → 平台业务 → 宿主（本项目）；四个项目在 src/ 下平级 -->
+  <ItemGroup>
+    <ProjectReference Include="..\Dahua.Sdk\Dahua.Sdk.csproj" />
+    <ProjectReference Include="..\Dahua.Platform\Dahua.Platform.csproj" />
+    <ProjectReference Include="..\NetSDKCS\NetSDKCS.csproj" />
+  </ItemGroup>
+
+</Project>
