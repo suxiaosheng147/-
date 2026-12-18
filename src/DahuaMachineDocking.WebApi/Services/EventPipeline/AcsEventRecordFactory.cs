@@ -59,7 +59,7 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             => string.Join(
                 ':',
                 (deviceId ?? string.Empty).Trim(),
-                userType?.ToString(CultureInfo.InvariantCulture) ?? "-",
+                NormalizeUserType(userType),
                 string.IsNullOrWhiteSpace(employeeNo) ? "-" : employeeNo.Trim(),
                 NormalizeCardNo(cardNo),
                 eventTime.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture));
@@ -71,6 +71,16 @@ namespace DahuaMachineDocking.WebApi.Services.EventPipeline
             string? employeeNo,
             DateTimeOffset eventTime)
             => $"{deviceId}_{userType ?? 0}_{employeeNo ?? string.Empty}_{eventTime:yyyyMMddHHmmss}";
+
+        /// <summary>
+        /// 人员类型归一化：null 与 0 视为同一取值，统一用 <c>-</c> 占位。
+        /// <para>
+        /// 实时回调通道保留原始 0，历史对账通道把 0 转成 null；若不去重同一事件会算出两个不同的键。
+        /// 业务编号（<see cref="BuildEventSerialNo"/>）仍保留原始的 0/null，不受这里影响。
+        /// </para>
+        /// </summary>
+        private static string NormalizeUserType(int? userType)
+            => userType is null or <= 0 ? "-" : userType.Value.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>卡号归一化：去空白、转大写；空值用 <c>-</c> 占位。</summary>
         public static string NormalizeCardNo(string? cardNo)
