@@ -1,6 +1,5 @@
-using DahuaMachineDocking.WebApi.Data.EventStore;
+using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.Sdk.DeviceOps;
-using DahuaMachineDocking.WebApi.Models.EventStore;
 using System.Text.Json;
 
 namespace DahuaMachineDocking.WebApi.Services.EventPipeline

@@ -1,4 +1,3 @@
-using DahuaMachineDocking.WebApi.Models.EventStore;
 
 namespace DahuaMachineDocking.WebApi.Models.EventStore
 {

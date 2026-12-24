@@ -96,22 +96,26 @@ GetOverviewAsync ── NeedInit? ──▶ IDeviceOperations.InitAsync ──�
 ```
 
 - 每步若 `_queue.Enabled` 则入队（入队失败即时回执失败），否则经 `PlatformCommandApplier` 逐条执行后回执。
-- 队列模式每批任务带 `ReceiptBatchId` / `ReceiptChannel` / `ReceiptMetaJson`，由宿主 `PlatformReceiptJob` 整批回执。详见 [队列模式](queue-mode.md)。
+- 队列模式每批任务带 `ReceiptBatchId` / `ReceiptChannel` / `ReceiptMetaJson`，由 `KrPlatformReceiptJob` 整批回执。详见 [队列模式](queue-mode.md)。
 - 平台 HTTP 请求与回执报文口径、5 秒类别节奏、固定失败文案为硬约束，改造前后保持等价，见 [重构与迁移说明](refactor-notes.md)。
 
 ### 3.3 宿主 `DahuaMachineDocking.WebApi`
 
 - **HTTP 层**：`Controllers/`（见 [API 接口参考](api-reference.md)）、`Middleware/`（鉴权、异常处理）、`Endpoints/`（健康检查、指标）、`Modules/`（DI 模块注册）、`wwwroot/`（静态页）。
-- **定时任务（`Customize/`）**：均继承 `CronBackgroundService`（NCrontab + `BackgroundService`，`Interlocked` 防重入）：
+- **定时任务（`Customize/`）**：通用设备侧定时任务均继承 `CronBackgroundService`（NCrontab + `BackgroundService`，`Interlocked` 防重入）：
 
   | 任务 | Cron 键 / 默认 | 职责 |
   |---|---|---|
-  | `DeviceSyncJob` | `Crontab:SyncDevices` / `*/1 * * * *` | 遍历在线设备调 `PlatformSyncOrchestrator.SyncDeviceAsync`；同时提供手动同步入口 |
   | `DeviceWatchdogJob` | `Crontab:DeviceWatchdog` / `*/3 * * * *` | 主动探活，连续 `MaxFailures`（默认 3）失败判定"假在线"并移出设备池 |
   | `DeviceTimeJob` | `Crontab:DeviceTime` / `*/30 * * * *` | NTP 优先取基准，偏差超 `ToleranceSeconds`（默认 30）才下发校时；受 `Dahua:TimeSync:Enabled` 控制 |
-  | `PlatformReceiptJob` | `Crontab:PlatformReceipt` / `*/1 * * * *` | 队列模式扫描 `ReceiptState=Pending` 任务按批次聚合回执；受 `QueueMode:Enabled` 控制 |
-  | `RemoteServiceConfigCronJob` | `Crontab:RemoteServiceConfig` / `*/2 * * * *` | 逐台上报"设备→远程主机"绑定，单台失败不中断整轮 |
 
+  KrSetting 平台侧定时任务位于 `Dahua.Platform/KrSetting/Jobs/`（由 `DahuaPlatformModule` 注册，同样继承 `CronBackgroundService`）：
+
+  | 任务 | Cron 键 / 默认 | 职责 |
+  |---|---|---|
+  | `KrDeviceSyncJob` | `Platform:KrSetting:Crontab:SyncDevices` / `*/1 * * * *` | 遍历在线设备调 `PlatformSyncOrchestrator.SyncDeviceAsync`；同时提供手动同步入口 |
+  | `KrPlatformReceiptJob` | `Platform:KrSetting:Crontab:PlatformReceipt` / `*/1 * * * *` | 队列模式扫描 `ReceiptState=Pending` 任务按批次聚合回执；受 `Platform:KrSetting:QueueMode:Enabled` 控制 |
+  | `RemoteServiceConfigCronJob` | `Platform:KrSetting:Crontab:RemoteServiceConfig` / `*/2 * * * *` | 逐台上报"设备→远程主机"绑定，单台失败不中断整轮 |
 - **任务与存储**：`Services/Tasks`、`Services/Queue`、`Data/DeviceTaskDbContext`（任务库，Sqlite / MySql / SqlServer）。
 - **事件管线（`Services/EventPipeline/`、`Services/Queue/`）**：`DeviceEventBridge` → `SnapEventIngestService`（内存 Channel，回调线程零 IO）→ `SnapEventDispatchWorker` / `SnapEventDispatcher`（落图 + 组 `Events`）→ `AcsEventPublisher`（有界 Channel，满则落 `AcsEventSpool`）→ `AcsEventQueueConsumerService`（`None/MSMQ/RabbitMQ`）→ 事件库入库（按去重键幂等）+ `AcsAlarmForwardService` 转发（仅对真正新增事件）。
   - 详见 [抓拍事件投递链路](event-ingest.md)、[报警转发](alarm-forward.md)、[事件字段映射与去重](event-type-map.md)。
@@ -175,7 +179,7 @@ app.Run()
 | `Dahua:MediaCleanup` | 宿主 | 抓拍图目录清理 |
 | `Dahua:ApiAuth` / `Dahua:Cors` | 宿主 | 接口鉴权与 CORS |
 | `DeviceRegister` / `DeviceWatchdog` | 底座/宿主 | 监听重试与掉线判定 |
-| `QueueMode` | 平台/宿主 | 队列模式开关与回执参数 |
+| `Platform:KrSetting:QueueMode` | KrSetting/宿主 | 队列模式开关与回执参数 |
 | `AlarmForward` | 宿主 | 事件下游转发目标 |
 | `Crontab` | 宿主 | 定时任务表达式 |
 
@@ -185,7 +189,7 @@ app.Run()
 
 1. **设备上线**：设备主动注册 → SDK 监听 → `OnServiceOnline` 入待处理表 → 后台登录入池 → 开启实时事件监听。
 2. **门禁事件**：`OnAnalyzerData` → `DahuaEventMapper` 投影 → `IDeviceEventSink`（宿主 `DeviceEventBridge`）→ 内存 Channel → 落图 + 组包 → 事件队列 → 入库（幂等）+ 报警转发（仅新增事件）。
-3. **平台同步**：定时 `DeviceSyncJob` → `PlatformSyncOrchestrator`（拉取 → 设备执行/入队 → 回执）→ 队列模式由 `PlatformReceiptJob` 整批回执。
+3. **平台同步**：定时 `KrDeviceSyncJob` → `PlatformSyncOrchestrator`（拉取 → 设备执行/入队 → 回执）→ 队列模式由 `KrPlatformReceiptJob` 整批回执。
 4. **接口下发**：Controller → 任务入队 → `DeviceTaskExecutor` 经 `IDeviceOperations` 执行 → 结果落任务库，客户端轮询 `GET /api/tasks/{id}`。
 
 ---

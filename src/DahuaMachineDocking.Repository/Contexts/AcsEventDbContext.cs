@@ -1,10 +1,10 @@
-using DahuaMachineDocking.WebApi.Models.EventStore;
-using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.Repository.Entities;
+using DahuaMachineDocking.Repository.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Options;
 
-namespace DahuaMachineDocking.WebApi.Data.EventStore
+namespace DahuaMachineDocking.Repository.Contexts
 {
     /// <summary>
     /// 门禁事件库的 EF Core 上下文（Sqlite / MySql / SqlServer 共用同一份实体定义）。

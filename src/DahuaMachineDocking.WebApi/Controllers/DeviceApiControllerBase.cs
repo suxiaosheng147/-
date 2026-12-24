@@ -1,6 +1,6 @@
 using DahuaMachineDocking.Sdk.DeviceOps;
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Dtos;
+using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 

@@ -94,7 +94,7 @@
 - 平台接口地址从旧 `Settings` 节收敛到 **`Platform:KrSetting`**（平台接口配置的唯一来源）；
 - `Dahua:Device` 成为设备运行时配置的唯一来源（登录凭据、注册地址/端口、抓拍图目录/外链）；
 - 事件库、事件队列、任务库、鉴权库统一放在 `Dahua:*` 下，均支持 `Sqlite / MySql / SqlServer`；
-- 队列模式总开关 `QueueMode:Enabled`（当前配置 `true`；改造前默认关闭为直发行为）；
+- 队列模式总开关 `Platform:KrSetting:QueueMode:Enabled`（当前配置 `true`；改造前默认关闭为直发行为）；
 - 日志从 log4net 改为 **NLog**（`nlog.config`），业务日志落 `<Dahua:Logging:Directory>/log/<类名>/<日期>/<小时>.log`。
 
 完整配置节说明见 [README · 配置要点](../README.md#配置要点) 与 `appsettings.json` 内注释。
@@ -106,7 +106,7 @@
 | 旧路由 `/api/v1/*` | 已下线（返回 404），新路由对照见 [api-migration.md](api-migration.md) |
 | 旧响应结构 `{status, errType, ...}` | 改为 `{success, code, message, data}`，见 [api-migration.md](api-migration.md) |
 | 旧任务数据 | `DeviceTask` 保留旧载荷字段；`OperationMachineResult` JSON 形状不变，旧回执可继续发送 |
-| 队列模式回退 | `QueueMode:Enabled=false` 重启即回到同步直发；已入队任务继续执行完，不丢数据，详见 [queue-mode.md](queue-mode.md) |
+| 队列模式回退 | `Platform:KrSetting:QueueMode:Enabled=false` 重启即回到同步直发；已入队任务继续执行完，不丢数据，详见 [queue-mode.md](queue-mode.md) |
 | 旧抓拍暂存表 `SnapPendingEvents` | 代码不再读写，可手工 `DROP TABLE`；历史事件依赖对账补齐，详见 [event-ingest.md](event-ingest.md) |
 | 旧控制台版本 `Dahua.Face-DaHuaMachineDocking` | 必须先停掉，否则两个进程同时接收设备注册、重复登录与上报（见 [部署说明](../部署说明.md)） |
 

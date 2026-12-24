@@ -1,5 +1,4 @@
 using DahuaMachineDocking.WebApi.Modules;
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services;
 
 // ---------------------------------------------------------------------------------------------
@@ -47,6 +46,9 @@ builder.Services.AddWindowsService(options =>
 // 配置与日志：无依赖，最先
 builder.Services.AddDahuaSettings(builder.Configuration);
 builder.Services.AddDahuaLogging(builder.Configuration, builder.Environment.ContentRootPath);
+
+// 仓储层：三套独立数据库（任务库 / 事件库 / 鉴权库）的 DbContext 工厂与仓储
+builder.Services.AddDahuaRepositories(builder.Configuration);
 
 // 设备接入：SDK 生命周期 + 设备池
 builder.Services.AddDahuaSdk(builder.Configuration);

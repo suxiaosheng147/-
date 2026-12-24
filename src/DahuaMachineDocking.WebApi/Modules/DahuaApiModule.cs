@@ -1,7 +1,6 @@
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.WebApi.Endpoints;
 using DahuaMachineDocking.WebApi.Middleware;
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.ConfigSeed;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;

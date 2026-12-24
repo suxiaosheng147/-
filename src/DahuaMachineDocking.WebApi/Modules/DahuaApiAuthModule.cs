@@ -1,5 +1,4 @@
 using DahuaMachineDocking.WebApi.Middleware;
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.Auth;
 
 namespace DahuaMachineDocking.WebApi.Modules
@@ -19,7 +18,6 @@ namespace DahuaMachineDocking.WebApi.Modules
         /// <summary>注册鉴权所需的服务。</summary>
         public static IServiceCollection AddDahuaApiAuth(this IServiceCollection services, IConfiguration configuration)
         {
-            services.AddDahuaApiAuthStore(configuration);
             services.AddSingleton<ApiClientService>();
 
             return services;

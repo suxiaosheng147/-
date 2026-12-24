@@ -1,4 +1,3 @@
-using DahuaMachineDocking.WebApi.Options;
 using Experimental.System.Messaging;
 
 namespace DahuaMachineDocking.WebApi.Services.Queue

@@ -2,8 +2,53 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace DahuaMachineDocking.WebApi.Dtos
+namespace DahuaMachineDocking.Repository.Entities
 {
+    /// <summary>
+    /// 设备消息任务类型。
+    /// </summary>
+    public enum DeviceTaskType
+    {
+        /// <summary>下发人员（含卡与人脸）</summary>
+        PersonIssue,
+        PersonDelete,
+        CardIssue,
+        CardDelete,
+        FaceIssue,
+        FaceDelete,
+        DoorSetTime,
+        WeekScheduleSet,
+        HolidaySet,
+        PersonPermission,
+        DeviceInit,
+        PersonBatch,
+        CardBatch,
+        FaceBatch,
+        /// <summary>队列模式 · 普通同步人员</summary>
+        PlatformPersonSync,
+        /// <summary>队列模式 · 认证规则人员</summary>
+        PlatformAuthPersonSync,
+        /// <summary>队列模式 · 门禁</summary>
+        PlatformDoorSync,
+        /// <summary>队列模式 · 请假</summary>
+        PlatformLeaveSync
+    }
+
+    /// <summary>
+    /// 任务回执状态（落库为字符串）。
+    /// </summary>
+    public static class PlatformReceiptState
+    {
+        /// <summary>待回执：任务结束后由回执任务聚合并回传。</summary>
+        public const string Pending = "Pending";
+
+        /// <summary>已回执（成功发给平台）。</summary>
+        public const string Sent = "Sent";
+
+        /// <summary>回执失败（重试次数用尽）。</summary>
+        public const string Failed = "Failed";
+    }
+
     /// <summary>
     /// 设备消息任务状态
     /// </summary>
@@ -190,54 +235,5 @@ namespace DahuaMachineDocking.WebApi.Dtos
                 : JsonSerializer.Deserialize<JsonElement>(ResultJson);
             set => ResultJson = value.HasValue ? value.Value.GetRawText() : null;
         }
-    }
-
-    /// <summary>
-    /// 入队成功后立即返回的任务凭据
-    /// </summary>
-    public class EnqueueTaskResult
-    {
-        /// <summary>
-        /// 任务标识
-        /// </summary>
-        public string TaskId { get; set; } = string.Empty;
-
-        /// <summary>
-        /// 设备标识
-        /// </summary>
-        public string DeviceSn { get; set; } = string.Empty;
-
-        /// <summary>
-        /// 任务类型
-        /// </summary>
-        public DeviceTaskType TaskType { get; set; }
-
-        /// <summary>
-        /// 任务当前状态（入队后通常是 Pending）
-        /// </summary>
-        public DeviceTaskStatus Status { get; set; }
-
-        /// <summary>
-        /// 任务详情查询地址
-        /// </summary>
-        public string DetailUrl { get; set; } = string.Empty;
-    }
-
-    /// <summary>
-    /// 任务分页结果
-    /// </summary>
-    public class DeviceTaskPageResult
-    {
-        /// <summary>符合条件总数</summary>
-        public long Total { get; set; }
-
-        /// <summary>页码（从 1 开始）</summary>
-        public int PageIndex { get; set; }
-
-        /// <summary>每页条数</summary>
-        public int PageSize { get; set; }
-
-        /// <summary>当前页数据（最新在前）</summary>
-        public List<DeviceTask> Items { get; set; } = new();
     }
 }

@@ -1,37 +1,38 @@
-using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Options;
-using DahuaMachineDocking.WebApi.Services;
-using DahuaMachineDocking.Platform;
-using DahuaMachineDocking.Platform.KrSetting.KrPlatformDtos;
+using DahuaMachineDocking.Platform.Contracts;
+using DahuaMachineDocking.Repository.Entities;
+using DahuaMachineDocking.Repository.Repositories;
+using DahuaMachineDocking.Sdk;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
-namespace DahuaMachineDocking.WebApi.Customize
+namespace DahuaMachineDocking.Platform.KrSetting.Jobs
 {
     /// <summary>
-    /// Customize：队列模式 · 平台回执定时任务。
+    /// KrSetting：队列模式 · 平台回执定时任务。
     ///
     /// <para>
-    /// 队列模式（<c>QueueMode:Enabled=true</c>）下，同步编排只负责把人员 / 门禁 / 请假命令入队，
-    /// 不立即回传平台。本任务按 <c>Crontab:PlatformReceipt</c> 周期扫描待回执任务，
+    /// 队列模式（<c>Platform:KrSetting:QueueMode:Enabled=true</c>）下，同步编排只负责把人员 / 门禁 / 请假命令入队，
+    /// 不立即回传平台。本任务按 <c>Platform:KrSetting:Crontab:PlatformReceipt</c> 周期扫描待回执任务，
     /// 整批结束后聚合为 <see cref="PlatformReceiptContext"/> 交给当前平台适配器回传；
     /// 重试/退避/超时语义保持不变。
     /// </para>
     /// </summary>
-    public sealed class PlatformReceiptJob : CronBackgroundService
+    public sealed class KrPlatformReceiptJob : CronBackgroundService
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-        private readonly DeviceTaskQueue _tasks;
+        private readonly IDeviceTaskRepository _tasks;
         private readonly IPlatformIntegration _platform;
-        private readonly QueueModeOptions _options;
+        private readonly KrSettingQueueModeOptions _options;
 
-        public PlatformReceiptJob(
-            DeviceTaskQueue tasks,
+        public KrPlatformReceiptJob(
+            IDeviceTaskRepository tasks,
             IPlatformIntegration platform,
-            QueueModeOptions options,
+            KrSettingQueueModeOptions options,
             IConfiguration configuration,
-            ILogger<PlatformReceiptJob> logger)
-            : base(configuration, logger, "Crontab:PlatformReceipt", "平台回执")
+            ILogger<KrPlatformReceiptJob> logger)
+            : base(configuration, logger, KrSettingCrontabKeys.PlatformReceipt, "KrSetting 平台回执")
         {
             _tasks = tasks;
             _platform = platform;
@@ -40,11 +41,6 @@ namespace DahuaMachineDocking.WebApi.Customize
 
         protected override async Task ExecuteOnceAsync(CancellationToken cancellationToken)
         {
-            if (!_options.Enabled)
-            {
-                return;
-            }
-
             var pending = await _tasks.QueryReceiptPendingAsync(_options.ReceiptBatchSize, cancellationToken);
 
             if (pending.Count == 0)
@@ -98,7 +94,7 @@ namespace DahuaMachineDocking.WebApi.Customize
                         PlatformReceiptState.Pending,
                         incrementAttempts: false,
                         nextAttemptAt: now.AddMinutes(1),
-                        cancellationToken: cancellationToken);
+                        ct: cancellationToken);
 
                     waiting++;
                     continue;
@@ -115,7 +111,7 @@ namespace DahuaMachineDocking.WebApi.Customize
                         pendingIds,
                         PlatformReceiptState.Sent,
                         incrementAttempts: true,
-                        cancellationToken: cancellationToken);
+                        ct: cancellationToken);
 
                     sent++;
                     LogHelper.Platform.Info(
@@ -132,7 +128,7 @@ namespace DahuaMachineDocking.WebApi.Customize
                             pendingIds,
                             PlatformReceiptState.Failed,
                             incrementAttempts: true,
-                            cancellationToken: cancellationToken);
+                            ct: cancellationToken);
 
                         failed++;
                         LogHelper.Error($"平台回执失败（已达最大尝试次数 {maxAttempts}）：设备 {deviceSn} 通道 {channel}：{error}");
@@ -146,7 +142,7 @@ namespace DahuaMachineDocking.WebApi.Customize
                             PlatformReceiptState.Pending,
                             incrementAttempts: true,
                             nextAttemptAt: now.Add(delay),
-                            cancellationToken: cancellationToken);
+                            ct: cancellationToken);
 
                         failed++;
                         LogHelper.Warn($"平台回执失败，{delay.TotalSeconds:0} 秒后重试：设备 {deviceSn} 通道 {channel}：{error}");

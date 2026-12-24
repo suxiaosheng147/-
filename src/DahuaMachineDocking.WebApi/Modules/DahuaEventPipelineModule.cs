@@ -1,4 +1,3 @@
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.EventPipeline;
 using Microsoft.Extensions.Options;
 

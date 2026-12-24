@@ -1,5 +1,5 @@
 using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.Repository.Entities;
 using System.Diagnostics;
 using System.Text.Json;
 

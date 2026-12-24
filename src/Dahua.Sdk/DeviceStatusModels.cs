@@ -36,6 +36,9 @@ namespace DahuaMachineDocking.Sdk
 
         /// <summary>设备管理员名称。</summary>
         public string? AdminName { get; init; }
+
+        /// <summary>实时事件（刷脸/门禁）订阅状态。</summary>
+        public EventSubscriptionStatus? EventSubscription { get; init; }
     }
 
     /// <summary>设备列表。</summary>
@@ -46,6 +49,19 @@ namespace DahuaMachineDocking.Sdk
 
         /// <summary>设备列表。</summary>
         public List<DeviceItemModel> Items { get; set; } = new();
+    }
+
+    /// <summary>实时事件订阅状态（供 /api/devices 查看事件监听是否仍然有效）。</summary>
+    public sealed class EventSubscriptionStatus
+    {
+        /// <summary>是否已订阅实时事件。</summary>
+        public bool Subscribed { get; init; }
+
+        /// <summary>最近一次订阅/重订时间（UTC）。</summary>
+        public DateTime? LastRenewedAt { get; init; }
+
+        /// <summary>最近一次收到门禁事件的时间（UTC）。</summary>
+        public DateTime? LastEventAt { get; init; }
     }
 
     /// <summary>SDK 运行状态。</summary>

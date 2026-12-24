@@ -20,6 +20,7 @@ namespace DahuaMachineDocking.WebApi.Customize
         private readonly IDeviceOperations _operations;
         private readonly ConcurrentDictionary<string, int> _failures = new(StringComparer.OrdinalIgnoreCase);
         private readonly int _maxFailures;
+        private readonly int _noEventReSubscribeSeconds;
 
         public DeviceWatchdogJob(
             DeviceManager devices,
@@ -35,6 +36,7 @@ namespace DahuaMachineDocking.WebApi.Customize
             _sessions = sessions;
             _operations = operations;
             _maxFailures = configuration.GetValue("DeviceWatchdog:MaxFailures", 3);
+            _noEventReSubscribeSeconds = configuration.GetValue("DeviceWatchdog:NoEventReSubscribeSeconds", 600);
         }
 
         protected override async Task ExecuteOnceAsync(CancellationToken cancellationToken)
@@ -50,6 +52,9 @@ namespace DahuaMachineDocking.WebApi.Customize
                     _failures.TryRemove(device.MachineSN, out _);
                     continue;
                 }
+
+                // 设备在线但实时事件（刷脸/门禁）订阅可能已掉：补订/重订
+                _sdkService.CheckEventSubscription(machine.MachineSN, _noEventReSubscribeSeconds);
 
                 var probe = await _operations.ProbeAsync(machine, cancellationToken);
                 bool alive = probe.Success;

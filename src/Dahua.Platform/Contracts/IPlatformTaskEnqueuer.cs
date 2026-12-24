@@ -1,3 +1,4 @@
+using DahuaMachineDocking.Repository.Entities;
 namespace DahuaMachineDocking.Platform.Contracts
 {
     /// <summary>

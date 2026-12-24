@@ -1,4 +1,3 @@
-using DahuaMachineDocking.WebApi.Options;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
 using System.Text;

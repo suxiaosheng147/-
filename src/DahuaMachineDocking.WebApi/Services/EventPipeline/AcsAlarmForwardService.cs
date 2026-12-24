@@ -1,4 +1,3 @@
-using DahuaMachineDocking.WebApi.Options;
 
 namespace DahuaMachineDocking.WebApi.Services.EventPipeline
 {

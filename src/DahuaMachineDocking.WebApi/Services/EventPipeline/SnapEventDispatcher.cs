@@ -1,6 +1,5 @@
 using DahuaMachineDocking.Sdk;
 using DahuaMachineDocking.Sdk.DeviceOps;
-using DahuaMachineDocking.WebApi.Models.EventStore;
 using DahuaMachineDocking.Sdk;
 using System.Globalization;
 

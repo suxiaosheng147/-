@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Dahua.Sdk/Dahua.Sdk.csproj" />
+    <ProjectReference Include="../DahuaMachineDocking.Repository/DahuaMachineDocking.Repository.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Options
+namespace DahuaMachineDocking.Repository.Options
 {
     /// <summary>
     /// 平台时间基准（配置节 <c>Dahua:Time</c>）。

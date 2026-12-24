@@ -1,8 +1,9 @@
-using DahuaMachineDocking.WebApi.Data.EventStore;
-using DahuaMachineDocking.WebApi.Services.EventPipeline;
+using DahuaMachineDocking.Sdk;
+using DahuaMachineDocking.Repository.Entities;
+
 using System.Text.Json;
 
-namespace DahuaMachineDocking.WebApi.Models.EventStore
+namespace DahuaMachineDocking.Repository.Models
 {
     /// <summary>已入库事件的查询条件（<c>GET /api/events</c>）</summary>
     public sealed class AcsEventQuery

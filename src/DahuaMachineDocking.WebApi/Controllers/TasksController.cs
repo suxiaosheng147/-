@@ -1,4 +1,5 @@
 using DahuaMachineDocking.WebApi.Dtos;
+using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -113,7 +114,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
         }
 
         /// <summary>
-        /// 重发回执（队列模式）：把回执失败的任务重新置为待回执，由 <c>PlatformReceiptJob</c> 再发一次。
+        /// 重发回执（队列模式）：把回执失败的任务重新置为待回执，由 <c>KrPlatformReceiptJob</c> 再发一次。
         ///
         /// <para>
         /// 用于平台接口一度不可达、回执重试用尽（<c>ReceiptState=Failed</c>）后的人工补救。

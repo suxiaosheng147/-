@@ -1,4 +1,3 @@
-using DahuaMachineDocking.WebApi.Models.EventStore;
 using DahuaMachineDocking.WebApi.Services.Queue;
 
 namespace DahuaMachineDocking.WebApi.Services.EventPipeline

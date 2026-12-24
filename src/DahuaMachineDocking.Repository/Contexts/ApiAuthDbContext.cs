@@ -1,9 +1,9 @@
-using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.Repository.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Options;
 
-namespace DahuaMachineDocking.WebApi.Data.Auth
+namespace DahuaMachineDocking.Repository.Contexts
 {
     /// <summary>
     /// 鉴权库的 EF Core 上下文（Sqlite / MySql / SqlServer 共用同一份实体定义）。

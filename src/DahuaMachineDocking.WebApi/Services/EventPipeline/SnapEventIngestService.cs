@@ -1,5 +1,4 @@
 using DahuaMachineDocking.Sdk.DeviceOps;
-using DahuaMachineDocking.WebApi.Models.EventStore;
 using System.Threading.Channels;
 
 namespace DahuaMachineDocking.WebApi.Services.EventPipeline

@@ -293,7 +293,7 @@ Prometheus 指标族：`dahua_devices_online`、`dahua_device_ops_total/failed/s
 - `DELETE /api/tasks/{taskId}` 取消 `pending` 任务。
 - 任务类型 `DeviceTaskType`：`PersonIssue` / `PersonDelete` / `CardIssue` / `CardDelete` / `FaceIssue` / `FaceDelete` / `DoorSetTime` / `WeekScheduleSet` / `HolidaySet` / `PersonPermission` / `DeviceInit` / `PersonBatch` / `CardBatch` / `FaceBatch` / `PlatformPersonSync` / `PlatformAuthPersonSync` / `PlatformDoorSync` / `PlatformLeaveSync`。
 
-> 队列模式（`QueueMode:Enabled=true`）下平台同步任务还会带回执字段 `receiptState` / `receiptBatchId` / `receiptChannel` / `receiptAttempts` / `receiptNextAttemptAt`，详见 [queue-mode.md](queue-mode.md)。
+> 队列模式（`Platform:KrSetting:QueueMode:Enabled=true`）下平台同步任务还会带回执字段 `receiptState` / `receiptBatchId` / `receiptChannel` / `receiptAttempts` / `receiptNextAttemptAt`，详见 [queue-mode.md](queue-mode.md)。
 
 ## 6. DTO 字段参考
 

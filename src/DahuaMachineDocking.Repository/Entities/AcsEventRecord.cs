@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Data.EventStore
+namespace DahuaMachineDocking.Repository.Entities
 {
     /// <summary>
     /// 已入库的一条门禁事件（EF Core 实体，落 <c>Dahua:EventStore</c> 指定的数据库）

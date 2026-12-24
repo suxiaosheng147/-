@@ -1,6 +1,5 @@
 using DahuaMachineDocking.Sdk;
 using DahuaMachineDocking.Sdk.DeviceOps;
-using DahuaMachineDocking.Sdk;
 using NetSDKCS;
 using System.Runtime.InteropServices;
 using System.Security.Policy;

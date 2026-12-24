@@ -82,11 +82,14 @@
     <Using Include="DahuaMachineDocking.WebApi.Services.Queue" />
     <Using Include="DahuaMachineDocking.WebApi.Services.Auth" />
     <Using Include="DahuaMachineDocking.WebApi.Services.ConfigSeed" />
+    <Using Include="DahuaMachineDocking.Repository" />
+    <Using Include="DahuaMachineDocking.Repository.Entities" />
+    <Using Include="DahuaMachineDocking.Repository.Contexts" />
+    <Using Include="DahuaMachineDocking.Repository.Options" />
+    <Using Include="DahuaMachineDocking.Repository.Models" />
+    <Using Include="DahuaMachineDocking.Repository.Repositories" />
     <Using Include="DahuaMachineDocking.WebApi.Models.EventStore" />
     <Using Include="DahuaMachineDocking.WebApi.Models.Auth" />
-    <Using Include="DahuaMachineDocking.WebApi.Data" />
-    <Using Include="DahuaMachineDocking.WebApi.Data.EventStore" />
-    <Using Include="DahuaMachineDocking.WebApi.Data.Auth" />
     <!-- SDK 底座 -->
     <Using Include="DahuaMachineDocking.Sdk" />
     <Using Include="DahuaMachineDocking.Sdk.DeviceModels" />
@@ -99,8 +102,9 @@
     <Using Include="DahuaMachineDocking.Platform.KrSetting" />
   </ItemGroup>
 
-  <!-- 分层引用：SDK 底座 → 平台业务 → 宿主（本项目）；四个项目在 src/ 下平级 -->
+  <!-- 分层引用：仓储底座 → SDK 底座 → 平台业务 → 宿主（本项目）；五个项目在 src/ 下平级 -->
   <ItemGroup>
+    <ProjectReference Include="..\DahuaMachineDocking.Repository\DahuaMachineDocking.Repository.csproj" />
     <ProjectReference Include="..\Dahua.Sdk\Dahua.Sdk.csproj" />
     <ProjectReference Include="..\Dahua.Platform\Dahua.Platform.csproj" />
     <ProjectReference Include="..\NetSDKCS\NetSDKCS.csproj" />

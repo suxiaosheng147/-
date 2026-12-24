@@ -10,7 +10,7 @@
 
 ```
 拉平台增量  →  逐条入队（DeviceTasks 表）  →  后台消费者异步下发设备  →  整批结束后统一回执平台
-  定时任务           立刻返回                     DeviceTaskWorker              PlatformReceiptJob
+  定时任务           立刻返回                     DeviceTaskWorker              KrPlatformReceiptJob
 ```
 
 - **入队成功即视为受理**，同步线程不再调 SDK、也不再立即回传成功；
@@ -24,19 +24,19 @@
 `appsettings.json`：
 
 ```jsonc
-"QueueMode": {
+"QueueMode": {  // 位于 Platform:KrSetting 节下
   "Enabled": false,              // 总开关：默认关闭 = 改造前的直发行为
   "ReceiptTimeoutMinutes": 60,   // 整批超过该时长仍未结束，按当前结果回执（未结束按失败算）
   "ReceiptBatchSize": 500,       // 单轮回执最多处理的任务条数
   "ReceiptRetrySeconds": 60,     // 回执失败重试间隔基数（秒），第 N 次重试前等待 N×该值
   "ReceiptMaxAttempts": 5        // 回执最大尝试次数，超限置 Failed 并留日志
 },
-"Crontab": {
+"Crontab": {  // 位于 Platform:KrSetting 节下
   "PlatformReceipt": "*/1 * * * *"  // 回执任务周期（仅 Enabled=true 时注册）
 }
 ```
 
-**回退**：把 `QueueMode:Enabled` 改回 `false` 并重启即可，无需改代码；已入队未执行的任务仍会照常执行完
+**回退**：把 `Platform:KrSetting:QueueMode:Enabled` 改回 `false` 并重启即可，无需改代码；已入队未执行的任务仍会照常执行完
 （任务库里的数据不会丢），只是不再有新任务入队、回执任务也不再注册。
 此时尚未回执的批次会在任务表里留着 `ReceiptState=Pending`——如需收尾，可临时把开关打开跑一轮，
 或调 `POST /api/tasks/receipts/retry` 重发（详见「运维接口」）。
@@ -44,7 +44,7 @@
 ## 三、回执通道与报文
 
 每个任务带 `ReceiptChannel`（通道）+ `ReceiptBatchId`（一轮同步 = 一个批次）+ `ReceiptMetaJson`（平台侧 ID 等）。
-`PlatformReceiptJob` 按批次判断"整批是否都已结束"，再用与直发模式**相同的接口与报文结构**回传：
+`KrPlatformReceiptJob` 按批次判断"整批是否都已结束"，再用与直发模式**相同的接口与报文结构**回传：
 
 | 通道 | 触发场景 | 平台接口（`Settings` 节） | 报文 |
 |---|---|---|---|
@@ -74,7 +74,7 @@
 | 独立队列库 `isup_person_queue.db` + `PersonOperationQueue` | 复用 `DeviceTasks` 表（`DeviceTaskQueue`），不新增第二套队列 |
 | 定时任务 → **HTTP 调本服务控制器**入队 `AcsTask` | 进程内直接 `DeviceTaskQueue.EnqueueAsync`，省一次 HTTP 与鉴权 |
 | 需要 `PersonOperationQueueStartup` 延迟初始化 + `Disable()` 兜底 | 入队封装在启动建库时注入静态访问点，失败按"关闭"处理（回到直发行为） |
-| `PersonOperationResultCronJob` 轮询 `/api/tasks/{id}` | `PlatformReceiptJob` 直接查任务表批次 |
+| `PersonOperationResultCronJob` 轮询 `/api/tasks/{id}` | `KrPlatformReceiptJob` 直接查任务表批次 |
 | `PersonDeleteVerifyCronJob` 删除兜底 | 未移植（需要设备人员枚举能力，见下） |
 
 取舍说明：进程内队列更简单可靠，但**不支持多实例横向扩展**（多实例部署时各跑各的队列）。

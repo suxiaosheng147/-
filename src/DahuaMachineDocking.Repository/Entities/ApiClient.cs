@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Data.Auth
+namespace DahuaMachineDocking.Repository.Entities
 {
     /// <summary>
     /// 接口调用方（表 <c>ApiClients</c> 的一行）：一个 <c>client_id</c> 对应一条记录，

@@ -29,6 +29,24 @@ namespace DahuaMachineDocking.Sdk
         private fDisConnectCallBack? _disConnectCallBack;
         private fServiceCallBack? _serviceCallBack;
         private fAnalyzerDataCallBack? _analyzerDataCallBack;
+        private fHaveReConnectCallBack? _reConnectCallBack;
+
+        // 设备 SN → 实时事件订阅状态（RealLoadPicture 返回值，IntPtr.Zero = 未订阅）
+        // 按 SN 索引：掉线重连后 loginID 会变化，靠它判断是否需要重新订阅
+        private readonly ConcurrentDictionary<string, EventSubscription> _eventSubscriptions = new(StringComparer.OrdinalIgnoreCase);
+        // 自动重连回调只置标记，实际 SDK 重订放到后台消费线程，避免在原生回调里调用 SDK
+        private readonly ConcurrentDictionary<string, byte> _eventResubscribePending = new(StringComparer.OrdinalIgnoreCase);
+        private readonly object _eventHandleLock = new();
+
+        /// <summary>单台设备的实时事件订阅状态。</summary>
+        private sealed class EventSubscription
+        {
+            public IntPtr LoginId;
+            public IntPtr Handle;
+            public DateTime LastRenewedAt;
+            // 回调线程只做原子写，避免被订阅重订的锁阻塞
+            public long LastEventAtTicks;
+        }
 
         // 设备上线待处理表：按 SN 去重（设备反复上下线时不会堆积重复项）
         private readonly ConcurrentDictionary<string, Device> _deviceOnlinePending = new(StringComparer.OrdinalIgnoreCase);
@@ -73,6 +91,7 @@ namespace DahuaMachineDocking.Sdk
                 _disConnectCallBack = new fDisConnectCallBack(OnDisConnect);
                 _serviceCallBack = new fServiceCallBack(OnServiceOnline);
                 _analyzerDataCallBack = new fAnalyzerDataCallBack(OnAnalyzerData);
+                _reConnectCallBack = new fHaveReConnectCallBack(OnReConnect);
 
                 // SDK 原生日志（设备协议层排障的唯一入口），必须在 Init 之前开启
                 StartSdkLog();
@@ -83,6 +102,7 @@ namespace DahuaMachineDocking.Sdk
                 if (ok)
                 {
                     Interlocked.Exchange(ref _sdkInitialized, 1);
+                    NETClient.SetAutoReconnect(_reConnectCallBack, IntPtr.Zero);
                 }
 
                 // 新增：启动后台消费线程，处理设备上线
@@ -118,6 +138,26 @@ namespace DahuaMachineDocking.Sdk
                     catch (Exception ex)
                     {
                         LogHelper.Error($"后台处理设备上线异常 SN:{dev.sn}", ex);
+                    }
+                }
+
+                foreach (var sn in _eventResubscribePending.Keys)
+                {
+                    if (!_eventResubscribePending.TryRemove(sn, out _))
+                    {
+                        continue;
+                    }
+
+                    processed = true;
+
+                    try
+                    {
+                        if (_devices.TryGetLoginId(sn, out var loginId))
+                            EnsureEventSubscription(sn, loginId, force: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogHelper.Error($"后台重订实时事件异常 SN:{sn}", ex);
                     }
                 }
 
@@ -369,6 +409,7 @@ namespace DahuaMachineDocking.Sdk
 
                 // 清反向索引 + 移出设备池 + 取消后台任务令牌
                 _devices.Unregister(offline.MachineSN);
+                ClearEventSubscription(offline.MachineSN);
 
                 FailUnfinishedTasks(offline.MachineSN);
 
@@ -377,6 +418,33 @@ namespace DahuaMachineDocking.Sdk
             catch (Exception ex)
             {
                 LogHelper.Error("设备掉线回调异常：", ex);
+            }
+        }
+
+        #endregion
+
+        #region SDK 自动重连回调
+
+        /// <summary>
+        /// SDK 自动重连成功：重连只恢复登录链路，不会自动恢复 RealLoadPicture 事件订阅，
+        /// 这里主动重订，避免"设备在线但刷脸/门禁事件不再上报"。
+        /// </summary>
+        private void OnReConnect(IntPtr lLoginID, IntPtr pchDVRIP, int nDVRPort, IntPtr dwUser)
+        {
+            try
+            {
+                if (!_devices.TryGetByLoginId(lLoginID, out var machine))
+                {
+                    LogHelper.Warn($"自动重连回调：loginID={lLoginID} 未找到对应设备，跳过事件重订");
+                    return;
+                }
+
+                LogHelper.Info($"设备[{machine.MachineSN}]自动重连成功，标记待重新订阅实时事件");
+                _eventResubscribePending[machine.MachineSN] = 0;
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error("设备自动重连回调异常：", ex);
             }
         }
 
@@ -420,11 +488,13 @@ namespace DahuaMachineDocking.Sdk
         {
             try
             {
-                if (_devices.Devices.ContainsKey(device.sn))
-                {
-                    LogHelper.Info($"设备{device.sn}已在线，无需重复添加");
-                    return true;
-                }
+            if (_devices.Devices.ContainsKey(device.sn))
+            {
+                // 已在池中：补齐可能失败/掉线的事件订阅
+                EnsureEventSubscription(device.sn);
+                LogHelper.Info($"设备{device.sn}已在线，无需重复添加");
+                return true;
+            }
 
                 IntPtr loginID = device.Login();
                 if (loginID == IntPtr.Zero)
@@ -448,7 +518,7 @@ namespace DahuaMachineDocking.Sdk
                 _devices.Register(machine, loginID);
 
                 // 开启实时事件（刷脸/门禁）监听
-                bool listenOk = Listen(loginID);
+                bool listenOk = EnsureEventSubscription(device.sn, loginID);
                 _logger.LogInformation("设备 {DeviceSn} 已上线，事件监听：{ListenOk}", device.sn, listenOk);
                 return true;
             }
@@ -476,6 +546,7 @@ namespace DahuaMachineDocking.Sdk
 
             // 清反向索引 + 移出设备池 + 取消后台任务令牌
             _devices.Unregister(sn);
+            ClearEventSubscription(sn);
 
             FailUnfinishedTasks(sn);
 
@@ -515,6 +586,151 @@ namespace DahuaMachineDocking.Sdk
             {
                 LogHelper.Error("Listen异常：", ex);
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// 确保设备已建立实时事件订阅；未订阅、loginID 变化或 <paramref name="force"/> 时重订。
+        /// 重订前先 StopLoadPic 释放旧句柄，避免大华设备侧订阅数堆积。
+        /// </summary>
+        /// <param name="deviceSn">设备 SN</param>
+        /// <param name="loginId">登录句柄；留空则从设备池读取</param>
+        /// <param name="force">是否强制重订（如自动重连回调）</param>
+        public bool EnsureEventSubscription(string deviceSn, IntPtr loginId = default, bool force = false)
+        {
+            if (string.IsNullOrWhiteSpace(deviceSn))
+                return false;
+
+            string sn = deviceSn.Trim();
+            if (loginId == IntPtr.Zero && !_devices.TryGetLoginId(sn, out loginId))
+                return false;
+
+            if (loginId == IntPtr.Zero)
+                return false;
+
+            lock (_eventHandleLock)
+            {
+                if (_eventSubscriptions.TryGetValue(sn, out var existing))
+                {
+                    if (!force && existing.LoginId == loginId && existing.Handle != IntPtr.Zero)
+                        return true;
+
+                    ReleaseEventHandle(sn, existing);
+                }
+
+                IntPtr handle = NETClient.RealLoadPicture(
+                    loginId,
+                    0,
+                    (uint)EM_EVENT_IVS_TYPE.ALL,
+                    true,
+                    _analyzerDataCallBack,
+                    loginId,
+                    IntPtr.Zero);
+
+                var now = DateTime.UtcNow;
+                var sub = new EventSubscription
+                {
+                    LoginId = loginId,
+                    Handle = handle,
+                    LastRenewedAt = now,
+                    LastEventAtTicks = now.Ticks,
+                };
+                _eventSubscriptions[sn] = sub;
+
+                if (handle == IntPtr.Zero)
+                {
+                    LogHelper.Error($"设备{sn} 实时事件订阅失败：{GetError.ErrorMessage()}");
+                    return false;
+                }
+
+                LogHelper.Info($"设备{sn} 实时事件订阅{(force ? "重订" : "开启")}成功（loginID={loginId}）");
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// 看门狗巡检：设备在线但事件订阅缺失时自动补订；长期无事件时周期性重订以兜住
+        /// SDK 内部订阅静默失效、且没有断线/重连回调的情况。
+        /// </summary>
+        /// <param name="deviceSn">设备 SN</param>
+        /// <param name="noEventReSubscribeSeconds">无事件超过该秒数则重订，0 = 只补订不重订</param>
+        public bool CheckEventSubscription(string deviceSn, int noEventReSubscribeSeconds = 0)
+        {
+            if (!_devices.TryGetLoginId(deviceSn, out var loginId))
+                return false;
+
+            EventSubscription? sub;
+            lock (_eventHandleLock)
+            {
+                _eventSubscriptions.TryGetValue(deviceSn.Trim(), out sub);
+            }
+
+            if (sub == null || sub.Handle == IntPtr.Zero || sub.LoginId != loginId)
+            {
+                LogHelper.Warn($"设备{deviceSn} 实时事件订阅缺失或 loginID 不匹配，正在重新订阅");
+                return EnsureEventSubscription(deviceSn, loginId, force: true);
+            }
+
+            if (noEventReSubscribeSeconds > 0 &&
+                (DateTime.UtcNow.Ticks - Interlocked.Read(ref sub.LastEventAtTicks)) / (double)TimeSpan.TicksPerSecond >= noEventReSubscribeSeconds)
+            {
+                LogHelper.Warn($"设备{deviceSn} 已超过 {noEventReSubscribeSeconds} 秒未收到实时事件，尝试重订订阅");
+                return EnsureEventSubscription(deviceSn, loginId, force: true);
+            }
+
+            return true;
+        }
+
+        /// <summary>设备详情中展示事件订阅状态（是否已订阅、订阅时间、最近事件时间）。</summary>
+        public EventSubscriptionStatus GetEventSubscriptionStatus(string deviceSn)
+        {
+            EventSubscription? sub;
+            lock (_eventHandleLock)
+            {
+                _eventSubscriptions.TryGetValue(deviceSn.Trim(), out sub);
+            }
+
+            if (sub == null)
+                return new EventSubscriptionStatus();
+
+            return new EventSubscriptionStatus
+            {
+                Subscribed = sub.Handle != IntPtr.Zero,
+                LastRenewedAt = sub.LastRenewedAt,
+                LastEventAt = new DateTime(Interlocked.Read(ref sub.LastEventAtTicks), DateTimeKind.Utc),
+            };
+        }
+
+        /// <summary>清除设备的事件订阅（注销/掉线时调用）。</summary>
+        private void ClearEventSubscription(string deviceSn)
+        {
+            if (string.IsNullOrWhiteSpace(deviceSn))
+                return;
+
+            lock (_eventHandleLock)
+            {
+                ReleaseEventHandle(deviceSn.Trim(), null);
+            }
+            _eventResubscribePending.TryRemove(deviceSn.Trim(), out _);
+        }
+
+        /// <summary>释放并移除订阅记录，须在 <see cref="_eventHandleLock"/> 内调用。</summary>
+        private void ReleaseEventHandle(string sn, EventSubscription? known)
+        {
+            if (!_eventSubscriptions.TryRemove(sn, out var sub))
+                return;
+
+            sub = known ?? sub;
+            if (sub.Handle == IntPtr.Zero)
+                return;
+
+            try
+            {
+                NETClient.StopLoadPic(sub.Handle);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Warn($"设备{sn} 释放实时事件订阅异常：{ex.Message}");
             }
         }
 
@@ -565,6 +781,10 @@ namespace DahuaMachineDocking.Sdk
                     return 0;
                 }
 
+                // 回调线程做原子更新，不争订阅锁；不能直接加锁，避免回调与重订互相等待
+                if (_eventSubscriptions.TryGetValue(eventMachine.MachineSN, out var sub))
+                    Interlocked.Exchange(ref sub.LastEventAtTicks, DateTime.UtcNow.Ticks);
+
                 // 投影前置：回调里完成 SDK 结构体 → 业务快照，事件管道只传业务模型
                 var rawInfo = DahuaEventMapper.ToRawInfo(eventMachine.MachineSN, info);
                 var shuaTime = DahuaEventMapper.ResolveEventTime(info);
@@ -605,6 +825,14 @@ namespace DahuaMachineDocking.Sdk
                 {
                     NETClient.StopListen(_reg);
                     _reg = IntPtr.Zero;
+                }
+
+                lock (_eventHandleLock)
+                {
+                    foreach (var sn in _eventSubscriptions.Keys.ToList())
+                    {
+                        ReleaseEventHandle(sn, null);
+                    }
                 }
 
                 foreach (var sn in _devices.Devices.Keys)

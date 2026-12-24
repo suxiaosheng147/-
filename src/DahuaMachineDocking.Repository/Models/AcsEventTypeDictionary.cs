@@ -1,6 +1,6 @@
-using DahuaMachineDocking.WebApi.Services.EventPipeline;
+using DahuaMachineDocking.Sdk;
 
-namespace DahuaMachineDocking.WebApi.Models.EventStore
+namespace DahuaMachineDocking.Repository.Models
 {
     /// <summary>事件类型字典项</summary>
     public sealed record AcsEventTypeItem(int Code, string Name, string Category);

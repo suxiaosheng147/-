@@ -64,7 +64,7 @@ namespace DahuaMachineDocking.WebApi.Options
             Check(ValidateLogging(configuration.GetSection(DahuaLoggingOptions.SectionName).Get<DahuaLoggingOptions>() ?? new()));
             Check(ValidateMediaCleanup(configuration.GetSection(MediaCleanupOptions.SectionName).Get<MediaCleanupOptions>() ?? new()));
             Check(ValidateTimeSync(configuration.GetSection(DeviceTimeSyncOptions.SectionName).Get<DeviceTimeSyncOptions>() ?? new()));
-            Check(ValidateQueueMode(configuration.GetSection(QueueModeOptions.SectionName).Get<QueueModeOptions>() ?? new()));
+            Check(ValidateQueueMode(configuration.GetSection(KrSettingQueueModeOptions.FullSectionName).Get<KrSettingQueueModeOptions>() ?? new()));
             Check(ValidateAlarmForward(configuration.GetSection(AlarmForwardOptions.SectionName).Get<AlarmForwardOptions>() ?? new()));
 
             if (errors.Count > 0)
@@ -84,7 +84,7 @@ namespace DahuaMachineDocking.WebApi.Options
             AddValidation<DahuaLoggingOptions>(services, ValidateLogging);
             AddValidation<MediaCleanupOptions>(services, ValidateMediaCleanup);
             AddValidation<DeviceTimeSyncOptions>(services, ValidateTimeSync);
-            AddValidation<QueueModeOptions>(services, ValidateQueueMode);
+            AddValidation<KrSettingQueueModeOptions>(services, ValidateQueueMode);
             AddValidation<AlarmForwardOptions>(services, ValidateAlarmForward);
 
             return services;
@@ -292,26 +292,26 @@ namespace DahuaMachineDocking.WebApi.Options
             return null;
         }
 
-        private static string? ValidateQueueMode(QueueModeOptions options)
+        private static string? ValidateQueueMode(KrSettingQueueModeOptions options)
         {
             if (options.ReceiptTimeoutMinutes <= 0)
             {
-                return "QueueMode:ReceiptTimeoutMinutes 必须 > 0";
+                return "Platform:KrSetting:QueueMode:ReceiptTimeoutMinutes 必须 > 0";
             }
 
             if (options.ReceiptBatchSize <= 0)
             {
-                return "QueueMode:ReceiptBatchSize 必须 > 0";
+                return "Platform:KrSetting:QueueMode:ReceiptBatchSize 必须 > 0";
             }
 
             if (options.ReceiptRetrySeconds < 0)
             {
-                return "QueueMode:ReceiptRetrySeconds 不能为负数";
+                return "Platform:KrSetting:QueueMode:ReceiptRetrySeconds 不能为负数";
             }
 
             if (options.ReceiptMaxAttempts <= 0)
             {
-                return "QueueMode:ReceiptMaxAttempts 必须 > 0";
+                return "Platform:KrSetting:QueueMode:ReceiptMaxAttempts 必须 > 0";
             }
 
             return null;

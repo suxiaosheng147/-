@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Options
+namespace DahuaMachineDocking.Repository.Options
 {
     /// <summary>
     /// 门禁事件库配置（配置节 <c>Dahua:EventStore</c>）。

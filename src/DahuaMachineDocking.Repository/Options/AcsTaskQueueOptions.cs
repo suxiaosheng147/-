@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Options
+namespace DahuaMachineDocking.Repository.Options
 {
     /// <summary>
     /// 任务库使用的数据库类型。

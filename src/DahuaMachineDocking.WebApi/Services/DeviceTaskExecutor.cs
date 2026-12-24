@@ -1,5 +1,6 @@
 using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
+using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.Platform;
 using System.Text.Json;
 

@@ -1,6 +1,4 @@
 using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Models.EventStore;
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.EventPipeline;
 using DahuaMachineDocking.WebApi.Services.Queue;
 using Microsoft.AspNetCore.Mvc;
@@ -85,7 +83,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
         /// <summary>按条件查询已入库事件（分页，最新在前）。</summary>
         [HttpGet]
         public async Task<ApiResponse<AcsEventQueryResult>> Query(
-            [FromQuery] Models.EventStore.AcsEventQuery query,
+            [FromQuery] DahuaMachineDocking.Repository.Models.AcsEventQuery query,
             CancellationToken cancellationToken)
         {
             EnsureStoreReady();

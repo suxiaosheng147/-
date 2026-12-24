@@ -1,4 +1,4 @@
-namespace DahuaMachineDocking.WebApi.Options
+namespace DahuaMachineDocking.Repository.Options
 {
     /// <summary>鉴权库使用的数据库类型。</summary>
     public enum ApiAuthStoreProvider

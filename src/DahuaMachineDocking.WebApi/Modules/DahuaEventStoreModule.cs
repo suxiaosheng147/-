@@ -1,4 +1,3 @@
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.EventPipeline;
 
 namespace DahuaMachineDocking.WebApi.Modules
@@ -13,10 +12,10 @@ namespace DahuaMachineDocking.WebApi.Modules
     /// </summary>
     public static class DahuaEventStoreModule
     {
-        /// <summary>注册事件库（DbContext 工厂 + <see cref="AcsEventStore"/>）。</summary>
+        /// <summary>注册事件库门面与保留清理服务（仓储层由 <c>AddDahuaRepositories</c> 注册）。</summary>
         public static IServiceCollection AddDahuaEventStore(this IServiceCollection services, IConfiguration configuration)
         {
-            AcsEventStoreRegistration.AddDahuaEventStore(services, configuration);
+            services.AddSingleton<AcsEventStore>();
 
             // 事件库保留清理（RetentionDays / RetentionSweepHours）
             services.AddHostedService<EventStoreRetentionService>();

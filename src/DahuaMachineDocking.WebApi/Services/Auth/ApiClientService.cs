@@ -1,8 +1,5 @@
-using DahuaMachineDocking.WebApi.Data.Auth;
-using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Models.Auth;
-using DahuaMachineDocking.WebApi.Options;
-using Microsoft.EntityFrameworkCore;
+using DahuaMachineDocking.Repository.Entities;
+using DahuaMachineDocking.Repository.Repositories;
 using System.Collections.Concurrent;
 
 namespace DahuaMachineDocking.WebApi.Services.Auth
@@ -15,12 +12,15 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
     /// 同一个 client 只保留一个有效 token：重新换取 / 管理员签发 / 停用都会让旧 token 立即失效，
     /// 并清掉本进程内的校验缓存。
     /// </para>
+    /// <para>
+    /// 数据存取委托 <see cref="IApiClientRepository"/>；本类负责密钥哈希、token 缓存与访问写入限流。
+    /// </para>
     /// </summary>
     public sealed class ApiClientService
     {
         private sealed record CacheEntry(ApiClient Client, DateTimeOffset ExpiresAt);
 
-        private readonly IDbContextFactory<ApiAuthDbContext> _factory;
+        private readonly IApiClientRepository _clients;
         private readonly ApiAuthOptions _options;
         private readonly ILogger<ApiClientService> _logger;
 
@@ -32,11 +32,11 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
         private long _lastLogSweepUtcTicks;
 
         public ApiClientService(
-            IDbContextFactory<ApiAuthDbContext> factory,
+            IApiClientRepository clients,
             ApiAuthOptions options,
             ILogger<ApiClientService> logger)
         {
-            _factory = factory;
+            _clients = clients;
             _options = options;
             _logger = logger;
         }
@@ -60,10 +60,7 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
 
             try
             {
-                await using var db = await _factory.CreateDbContextAsync(ct);
-                await db.Database.EnsureCreatedAsync(ct);
-
-                _ = await db.ApiClients.AsNoTracking().Select(c => c.Id).FirstOrDefaultAsync(ct);
+                await _clients.EnsureSchemaAsync(ct);
 
                 Interlocked.Exchange(ref _schemaReady, 1);
                 SchemaError = null;
@@ -88,9 +85,7 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 return null;
             }
 
-            await using var db = await _factory.CreateDbContextAsync(ct);
-
-            if (await db.ApiClients.AnyAsync(ct))
+            if (await _clients.AnyAsync(ct))
             {
                 return null;
             }
@@ -101,7 +96,7 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
 
             var now = DateTimeOffset.Now;
 
-            db.ApiClients.Add(new ApiClient
+            await _clients.AddAsync(new ApiClient
             {
                 ClientId = string.IsNullOrWhiteSpace(_options.SeedClientId) ? "dahua-acs" : _options.SeedClientId.Trim(),
                 ClientSecretHash = ApiSecretHasher.HashSecret(secret),
@@ -109,9 +104,7 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 Enabled = true,
                 CreatedAt = now,
                 UpdatedAt = now,
-            });
-
-            await db.SaveChangesAsync(ct);
+            }, ct);
 
             return string.IsNullOrWhiteSpace(_options.SeedClientSecret) ? secret : null;
         }
@@ -132,8 +125,25 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 throw new DahuaApiException("client_id 与 client_secret 必填", StatusCodes.Status400BadRequest);
             }
 
-            await using var db = await _factory.CreateDbContextAsync(ct);
-            var client = await FindEntityAsync(db, clientId, ct);
+            var token = string.Empty;
+            ApiClient? client = null;
+            DateTimeOffset issuedAt = default;
+            DateTimeOffset? expiresAt = null;
+
+            await _clients.UpdateClientAsync(clientId, found =>
+            {
+                client = found;
+                if (client == null || !client.Enabled || !ApiSecretHasher.VerifySecret(secret, client.ClientSecretHash))
+                {
+                    return 0;
+                }
+
+                var applied = ApplyNewToken(client, request.ExpiresInMinutes);
+                token = applied.Token;
+                issuedAt = applied.IssuedAt;
+                expiresAt = applied.ExpiresAt;
+                return 0;
+            }, ct);
 
             if (client == null || !client.Enabled || !ApiSecretHasher.VerifySecret(secret, client.ClientSecretHash))
             {
@@ -143,12 +153,9 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                     StatusCodes.Status401Unauthorized);
             }
 
-            var token = ApplyNewToken(client, request.ExpiresInMinutes);
-            await db.SaveChangesAsync(ct);
-
             InvalidateCacheForClient(client.ClientId);
 
-            return ToTokenDto(client, token.Token, token.IssuedAt, token.ExpiresAt);
+            return ToTokenDto(client, token, issuedAt, expiresAt);
         }
 
         /// <summary>校验请求携带的 token；有效返回调用方，否则返回 null（并记录访问）。</summary>
@@ -173,11 +180,7 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 _tokenCache.TryRemove(tokenHash, out _);
             }
 
-            await using var db = await _factory.CreateDbContextAsync(ct);
-
-            var client = await db.ApiClients
-                .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.AccessTokenHash == tokenHash, ct);
+            var client = await _clients.FindByTokenHashAsync(tokenHash, ct);
 
             if (client == null || !client.Enabled || !client.IsTokenValid(now))
             {
@@ -204,47 +207,57 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
         /// <summary>管理员给指定客户端签发（覆盖）token；<paramref name="lifetimeMinutes"/> 为 null 用配置默认值。</summary>
         public async Task<ApiTokenDto> IssueTokenAsync(string clientId, int? lifetimeMinutes, CancellationToken ct = default)
         {
-            await using var db = await _factory.CreateDbContextAsync(ct);
-            var client = await RequireEntityAsync(db, clientId, ct);
+            var token = string.Empty;
+            ApiClient? client = null;
+            DateTimeOffset issuedAt = default;
+            DateTimeOffset? expiresAt = null;
 
-            var token = ApplyNewToken(client, lifetimeMinutes);
-            await db.SaveChangesAsync(ct);
+            await _clients.UpdateClientAsync(clientId, found =>
+            {
+                client = RequireEntity(found, clientId);
+                var applied = ApplyNewToken(client, lifetimeMinutes);
+                token = applied.Token;
+                issuedAt = applied.IssuedAt;
+                expiresAt = applied.ExpiresAt;
+                return 0;
+            }, ct);
+
             InvalidateCacheForClient(client.ClientId);
 
-            return ToTokenDto(client, token.Token, token.IssuedAt, token.ExpiresAt);
+            return ToTokenDto(client, token, issuedAt, expiresAt);
         }
 
         /// <summary>吊销指定客户端的 token。</summary>
         public async Task<bool> RevokeTokenAsync(string clientId, CancellationToken ct = default)
         {
-            await using var db = await _factory.CreateDbContextAsync(ct);
-            var client = await FindEntityAsync(db, clientId, ct);
-            if (client == null)
+            var found = await _clients.UpdateClientAsync(clientId, client =>
             {
-                return false;
+                if (client == null)
+                {
+                    return false;
+                }
+
+                client.AccessTokenHash = null;
+                client.AccessTokenIssuedAt = null;
+                client.AccessTokenExpiresAt = null;
+                client.UpdatedAt = DateTimeOffset.Now;
+                return true;
+            }, ct);
+
+            if (found)
+            {
+                InvalidateCacheForClient(clientId);
             }
 
-            client.AccessTokenHash = null;
-            client.AccessTokenIssuedAt = null;
-            client.AccessTokenExpiresAt = null;
-            client.UpdatedAt = DateTimeOffset.Now;
-
-            await db.SaveChangesAsync(ct);
-            InvalidateCacheForClient(client.ClientId);
-
-            return true;
+            return found;
         }
 
         /// <summary>列出全部调用方。</summary>
         public async Task<IReadOnlyList<ApiClientDto>> ListAsync(CancellationToken ct = default)
         {
-            await using var db = await _factory.CreateDbContextAsync(ct);
-
-            var clients = await db.ApiClients.AsNoTracking()
-                .OrderBy(c => c.ClientId)
-                .ToListAsync(ct);
-
-            var lastIps = await GetLastAccessIpsAsync(db, clients.Select(c => c.ClientId).ToList(), ct);
+            var clients = await _clients.ListAsync(ct);
+            var lastIps = await _clients.QueryLastAccessIpsAsync(
+                clients.Select(c => c.ClientId).ToList(), ct);
 
             return clients
                 .Select(c => ToDto(c, lastIps.GetValueOrDefault(c.ClientId)))
@@ -254,15 +267,14 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
         /// <summary>查询单个调用方；不存在返回 null。</summary>
         public async Task<ApiClientDto?> FindAsync(string clientId, CancellationToken ct = default)
         {
-            await using var db = await _factory.CreateDbContextAsync(ct);
-            var client = await FindEntityAsync(db, clientId, ct);
+            var client = await _clients.FindByClientIdAsync(clientId, ct);
 
             if (client == null)
             {
                 return null;
             }
 
-            var lastIps = await GetLastAccessIpsAsync(db, new List<string> { client.ClientId }, ct);
+            var lastIps = await _clients.QueryLastAccessIpsAsync(new List<string> { client.ClientId }, ct);
 
             return ToDto(client, lastIps.GetValueOrDefault(client.ClientId));
         }
@@ -274,9 +286,7 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 ? ApiSecretHasher.GenerateClientId()
                 : request.ClientId.Trim();
 
-            await using var db = await _factory.CreateDbContextAsync(ct);
-
-            if (await FindEntityAsync(db, clientId, ct) != null)
+            if (await _clients.FindByClientIdAsync(clientId, ct) != null)
             {
                 throw new DahuaApiException($"client_id 已存在：{clientId}", StatusCodes.Status400BadRequest);
             }
@@ -298,8 +308,7 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 UpdatedAt = now,
             };
 
-            db.ApiClients.Add(client);
-            await db.SaveChangesAsync(ct);
+            await _clients.AddAsync(client, ct);
 
             return new ApiClientSecretDto { Client = ToDto(client, null), ClientSecret = secret };
         }
@@ -307,65 +316,67 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
         /// <summary>修改调用方（只改传入字段；改了密钥则返回新明文）。</summary>
         public async Task<ApiClientSecretDto> UpdateAsync(string clientId, UpdateApiClientRequest request, CancellationToken ct = default)
         {
-            await using var db = await _factory.CreateDbContextAsync(ct);
-            var client = await RequireEntityAsync(db, clientId, ct);
-
-            if (request.Name != null) client.Name = request.Name;
-            if (request.Remark != null) client.Remark = request.Remark;
-            if (request.Enabled.HasValue) client.Enabled = request.Enabled.Value;
-
             string? plainSecret = null;
+            ApiClientDto? dto = null;
 
-            if (!string.IsNullOrWhiteSpace(request.ClientSecret))
+            await _clients.UpdateClientAsync(clientId, client =>
             {
-                plainSecret = request.ClientSecret.Trim();
-                client.ClientSecretHash = ApiSecretHasher.HashSecret(plainSecret);
-            }
+                client = RequireEntity(client, clientId);
 
-            client.UpdatedAt = DateTimeOffset.Now;
-            await db.SaveChangesAsync(ct);
+                if (request.Name != null) client.Name = request.Name;
+                if (request.Remark != null) client.Remark = request.Remark;
+                if (request.Enabled.HasValue) client.Enabled = request.Enabled.Value;
 
-            InvalidateCacheForClient(client.ClientId);
+                if (!string.IsNullOrWhiteSpace(request.ClientSecret))
+                {
+                    plainSecret = request.ClientSecret.Trim();
+                    client.ClientSecretHash = ApiSecretHasher.HashSecret(plainSecret);
+                }
 
-            return new ApiClientSecretDto { Client = ToDto(client, null), ClientSecret = plainSecret };
+                client.UpdatedAt = DateTimeOffset.Now;
+                dto = ToDto(client, null);
+                return 0;
+            }, ct);
+
+            InvalidateCacheForClient(clientId);
+
+            return new ApiClientSecretDto { Client = dto!, ClientSecret = plainSecret };
         }
 
         /// <summary>删除调用方（同时吊销 token）。</summary>
         public async Task<bool> DeleteAsync(string clientId, CancellationToken ct = default)
         {
-            await using var db = await _factory.CreateDbContextAsync(ct);
-            var client = await FindEntityAsync(db, clientId, ct);
-
-            if (client == null)
+            var removed = await _clients.DeleteAsync(clientId, ct);
+            if (removed)
             {
-                return false;
+                InvalidateCacheForClient(clientId);
             }
 
-            db.ApiClients.Remove(client);
-            await db.SaveChangesAsync(ct);
-
-            InvalidateCacheForClient(client.ClientId);
-
-            return true;
+            return removed;
         }
 
         /// <summary>重置 client_secret（旧密钥立即失效，已签发 token 不受影响）。</summary>
         public async Task<ApiClientSecretDto> ResetSecretAsync(string clientId, CancellationToken ct = default)
         {
-            await using var db = await _factory.CreateDbContextAsync(ct);
-            var client = await RequireEntityAsync(db, clientId, ct);
+            ApiClientSecretDto? result = null;
 
-            var secret = ApiSecretHasher.GenerateSecret();
-            client.ClientSecretHash = ApiSecretHasher.HashSecret(secret);
-            client.UpdatedAt = DateTimeOffset.Now;
+            await _clients.UpdateClientAsync(clientId, client =>
+            {
+                client = RequireEntity(client, clientId);
 
-            await db.SaveChangesAsync(ct);
+                var secret = ApiSecretHasher.GenerateSecret();
+                client.ClientSecretHash = ApiSecretHasher.HashSecret(secret);
+                client.UpdatedAt = DateTimeOffset.Now;
 
-            return new ApiClientSecretDto { Client = ToDto(client, null), ClientSecret = secret };
+                result = new ApiClientSecretDto { Client = ToDto(client, null), ClientSecret = secret };
+                return 0;
+            }, ct);
+
+            return result!;
         }
 
         /// <summary>访问日志明细（分页，最新在前）。</summary>
-        public async Task<ApiClientAccessLogPageDto> ListAccessLogsAsync(
+        public Task<ApiClientAccessLogPageDto> ListAccessLogsAsync(
             string? clientId,
             string? ip,
             DateTimeOffset? from,
@@ -373,118 +384,21 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
             int pageIndex,
             int pageSize,
             CancellationToken ct = default)
-        {
-            if (pageIndex < 1) pageIndex = 1;
-            if (pageSize <= 0) pageSize = 50;
-            if (pageSize > 500) pageSize = 500;
-
-            await using var db = await _factory.CreateDbContextAsync(ct);
-
-            var query = db.AccessLogs.AsNoTracking();
-
-            if (!string.IsNullOrWhiteSpace(clientId))
-            {
-                var value = clientId.Trim();
-                query = query.Where(l => l.ClientId == value);
-            }
-
-            if (!string.IsNullOrWhiteSpace(ip))
-            {
-                var value = ip.Trim();
-                query = query.Where(l => l.Ip == value);
-            }
-
-            if (from.HasValue) query = query.Where(l => l.AccessedAt >= from.Value);
-            if (to.HasValue) query = query.Where(l => l.AccessedAt <= to.Value);
-
-            var total = await query.LongCountAsync(ct);
-
-            var items = await query
-                .OrderByDescending(l => l.AccessedAt)
-                .ThenByDescending(l => l.Id)
-                .Skip((pageIndex - 1) * pageSize)
-                .Take(pageSize)
-                .Select(l => new ApiClientAccessLogDto
-                {
-                    Id = l.Id,
-                    ClientId = l.ClientId,
-                    Ip = l.Ip,
-                    Method = l.Method,
-                    Path = l.Path,
-                    AccessedAt = l.AccessedAt,
-                })
-                .ToListAsync(ct);
-
-            return new ApiClientAccessLogPageDto
-            {
-                Total = total,
-                PageIndex = pageIndex,
-                PageSize = pageSize,
-                Items = items,
-            };
-        }
+            => _clients.QueryAccessLogsAsync(clientId, ip, from, to, pageIndex, pageSize, ct);
 
         /// <summary>按来源 IP 汇总（一个 IP 一行）。</summary>
-        public async Task<IReadOnlyList<ApiClientAccessIpDto>> ListAccessIpsAsync(
+        public Task<IReadOnlyList<ApiClientAccessIpDto>> ListAccessIpsAsync(
             string? clientId,
             DateTimeOffset? from,
             DateTimeOffset? to,
             int limit = 200,
             CancellationToken ct = default)
-        {
-            if (limit <= 0) limit = 200;
-            if (limit > 1000) limit = 1000;
-
-            await using var db = await _factory.CreateDbContextAsync(ct);
-
-            var query = db.AccessLogs.AsNoTracking();
-
-            if (!string.IsNullOrWhiteSpace(clientId))
-            {
-                var value = clientId.Trim();
-                query = query.Where(l => l.ClientId == value);
-            }
-
-            if (from.HasValue) query = query.Where(l => l.AccessedAt >= from.Value);
-            if (to.HasValue) query = query.Where(l => l.AccessedAt <= to.Value);
-
-            var rows = await query
-                .GroupBy(l => l.Ip)
-                .Select(g => new
-                {
-                    Ip = g.Key,
-                    Count = g.LongCount(),
-                    FirstAt = g.Min(l => l.AccessedAt),
-                    LastAt = g.Max(l => l.AccessedAt),
-                })
-                .OrderByDescending(x => x.LastAt)
-                .Take(limit)
-                .ToListAsync(ct);
-
-            return rows
-                .Select(x => new ApiClientAccessIpDto
-                {
-                    Ip = x.Ip,
-                    Count = x.Count,
-                    FirstAt = x.FirstAt,
-                    LastAt = x.LastAt,
-                })
-                .ToList();
-        }
+            => _clients.QueryAccessIpsAsync(clientId, from, to, limit, ct);
 
         #region 内部实现
 
-        private static async Task<ApiClient?> FindEntityAsync(ApiAuthDbContext db, string clientId, CancellationToken ct)
-        {
-            var value = (clientId ?? string.Empty).Trim().ToLowerInvariant();
-
-            return await db.ApiClients
-                .FirstOrDefaultAsync(c => c.ClientId.ToLower() == value, ct);
-        }
-
-        private static async Task<ApiClient> RequireEntityAsync(ApiAuthDbContext db, string clientId, CancellationToken ct)
-            => await FindEntityAsync(db, clientId, ct)
-               ?? throw new DahuaApiException($"客户端不存在：{clientId}", StatusCodes.Status404NotFound, 404);
+        private static ApiClient RequireEntity(ApiClient? client, string clientId)
+            => client ?? throw new DahuaApiException($"客户端不存在：{clientId}", StatusCodes.Status404NotFound, 404);
 
         private (string Token, DateTimeOffset IssuedAt, DateTimeOffset? ExpiresAt) ApplyNewToken(
             ApiClient client,
@@ -554,29 +468,6 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
                 UpdatedAt = client.UpdatedAt,
             };
 
-        private static async Task<Dictionary<string, string?>> GetLastAccessIpsAsync(
-            ApiAuthDbContext db,
-            List<string> clientIds,
-            CancellationToken ct)
-        {
-            if (clientIds.Count == 0)
-            {
-                return new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            }
-
-            // 每个 client 取最近一条日志的 IP（数据量小、仅管理接口用，直接取最近 N 条后本地分组）
-            var rows = await db.AccessLogs.AsNoTracking()
-                .Where(l => clientIds.Contains(l.ClientId) && l.Ip != null)
-                .OrderByDescending(l => l.Id)
-                .Take(clientIds.Count * 50)
-                .Select(l => new { l.ClientId, l.Ip })
-                .ToListAsync(ct);
-
-            return rows
-                .GroupBy(l => l.ClientId, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => (string?)g.First().Ip, StringComparer.OrdinalIgnoreCase);
-        }
-
         private async Task RecordAccessAsync(
             ApiClient client,
             string? ip,
@@ -602,40 +493,9 @@ namespace DahuaMachineDocking.WebApi.Services.Auth
 
             try
             {
-                await using var db = await _factory.CreateDbContextAsync(ct);
-
-                if (writeLastAccess)
-                {
-                    await db.ApiClients
-                        .Where(c => c.Id == client.Id)
-                        .ExecuteUpdateAsync(setters => setters
-                            .SetProperty(c => c.LastAccessAt, now)
-                            .SetProperty(c => c.AccessCount, c => c.AccessCount + 1), ct);
-                }
-
-                if (writeLog)
-                {
-                    db.AccessLogs.Add(new ApiClientAccessLog
-                    {
-                        ApiClientId = client.Id,
-                        ClientId = client.ClientId,
-                        Ip = ip,
-                        Method = method,
-                        Path = path,
-                        AccessedAt = now,
-                    });
-                }
-
-                if (sweep && _options.AccessLogRetentionDays > 0)
-                {
-                    var threshold = now.AddDays(-_options.AccessLogRetentionDays);
-                    await db.AccessLogs.Where(l => l.AccessedAt < threshold).ExecuteDeleteAsync(ct);
-                }
-
-                if (writeLog)
-                {
-                    await db.SaveChangesAsync(ct);
-                }
+                await _clients.RecordAccessAsync(
+                    client.Id, client.ClientId, ip, method, path, now,
+                    writeLastAccess, writeLog, sweep, _options.AccessLogRetentionDays, ct);
             }
             catch (Exception ex)
             {

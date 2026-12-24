@@ -1,5 +1,4 @@
 using System.Text;
-using DahuaMachineDocking.WebApi.Options;
 using DahuaMachineDocking.WebApi.Services.Logging;
 using Microsoft.Extensions.Options;
 using NLog;

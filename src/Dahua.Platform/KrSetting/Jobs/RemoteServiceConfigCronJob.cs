@@ -1,8 +1,13 @@
-using DahuaMachineDocking.Platform;
+using DahuaMachineDocking.Platform.Contracts;
+using DahuaMachineDocking.Sdk;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
-namespace DahuaMachineDocking.WebApi.Services
+namespace DahuaMachineDocking.Platform.KrSetting.Jobs
 {
-    /// <summary>远程服务配置上报的一轮统计。</summary>
+    /// <summary>
+    /// 远程服务配置上报的一轮统计。
+    /// </summary>
     public sealed class RemoteServiceConfigPushResult
     {
         /// <summary>参与上报的在线设备数。</summary>
@@ -17,7 +22,6 @@ namespace DahuaMachineDocking.WebApi.Services
         /// <summary>没有设备编号而跳过的设备数。</summary>
         public int Skipped { get; set; }
     }
-
 
     /// <summary>
     /// 远程服务配置上报服务（调度壳）：遍历在线设备，逐台委托当前平台适配器上报「设备 → 远程主机」绑定。
@@ -37,9 +41,6 @@ namespace DahuaMachineDocking.WebApi.Services
         private readonly DeviceManager _devices;
         private readonly IPlatformIntegration _platform;
 
-        /// <summary>构造函数</summary>
-        /// <param name="devices">设备池</param>
-        /// <param name="platform">统一平台适配器</param>
         public RemoteServiceConfigPushService(
             DeviceManager devices,
             IPlatformIntegration platform)
@@ -48,10 +49,7 @@ namespace DahuaMachineDocking.WebApi.Services
             _platform = platform;
         }
 
-        /// <summary>
-        /// 遍历所有在线设备，逐台上报「设备 → 远程主机」绑定。
-        /// </summary>
-        /// <param name="cancellationToken">取消标记</param>
+        /// <summary>遍历所有在线设备，逐台上报「设备 → 远程主机」绑定。</summary>
         public async Task<RemoteServiceConfigPushResult> PushAsync(CancellationToken cancellationToken = default)
         {
             var result = new RemoteServiceConfigPushResult();
@@ -130,5 +128,36 @@ namespace DahuaMachineDocking.WebApi.Services
 
             return result;
         }
+    }
+
+    /// <summary>
+    /// KrSetting：远程服务配置上报定时任务。
+    ///
+    /// <para>
+    /// 按 <c>Platform:KrSetting:Crontab:RemoteServiceConfig</c> 触发（默认每 2 分钟），遍历所有在线设备，
+    /// 逐台 <c>POST Platform:KrSetting:RemoteServiceConfigUrl</c>，
+    /// 报文详见 <see cref="RemoteServiceConfigPushRequest"/>。
+    /// </para>
+    ///
+    /// <para>
+    /// 作用：让平台拿到"这台设备归哪台大华主机管"的绑定（<c>TBRemoteServiceConfigMachineSn</c>），
+    /// 否则平台的人员 / 卡 / 人脸 / 门禁等设备级接口无法用设备 SN 反查主机。
+    /// </para>
+    /// </summary>
+    public sealed class RemoteServiceConfigCronJob : CronBackgroundService
+    {
+        private readonly RemoteServiceConfigPushService _service;
+
+        public RemoteServiceConfigCronJob(
+            RemoteServiceConfigPushService service,
+            IConfiguration configuration,
+            ILogger<RemoteServiceConfigCronJob> logger)
+            : base(configuration, logger, KrSettingCrontabKeys.RemoteServiceConfig, "远程服务配置上报")
+        {
+            _service = service;
+        }
+
+        protected override Task ExecuteOnceAsync(CancellationToken cancellationToken)
+            => _service.PushAsync(cancellationToken);
     }
 }

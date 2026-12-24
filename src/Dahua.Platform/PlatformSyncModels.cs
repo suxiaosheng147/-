@@ -1,3 +1,4 @@
+using DahuaMachineDocking.Repository.Entities;
 namespace DahuaMachineDocking.Platform
 {
     /// <summary>
@@ -25,19 +26,6 @@ namespace DahuaMachineDocking.Platform
 
         /// <summary>认证规则 · 请假（同步与恢复共用）：<c>List&lt;PutSyncLeaveData&gt;</c> → <c>Settings:AuthRuleUpdateLeaveUrl</c>。</summary>
         LeaveAuthRule,
-    }
-
-    /// <summary>任务回执状态（落库为字符串）。</summary>
-    public static class PlatformReceiptState
-    {
-        /// <summary>待回执：任务结束后由回执任务聚合并回传。</summary>
-        public const string Pending = "Pending";
-
-        /// <summary>已回执（成功发给平台）。</summary>
-        public const string Sent = "Sent";
-
-        /// <summary>回执失败（重试次数用尽）。</summary>
-        public const string Failed = "Failed";
     }
 
     /// <summary>

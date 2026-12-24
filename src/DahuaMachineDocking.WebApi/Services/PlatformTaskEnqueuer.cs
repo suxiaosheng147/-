@@ -1,5 +1,5 @@
 using DahuaMachineDocking.WebApi.Dtos;
-using DahuaMachineDocking.WebApi.Options;
+using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.Platform;
 
 namespace DahuaMachineDocking.WebApi.Services
@@ -11,9 +11,9 @@ namespace DahuaMachineDocking.WebApi.Services
     public sealed class PlatformTaskEnqueuer : IPlatformTaskEnqueuer
     {
         private readonly DeviceTaskQueue _tasks;
-        private readonly QueueModeOptions _options;
+        private readonly KrSettingQueueModeOptions _options;
 
-        public PlatformTaskEnqueuer(DeviceTaskQueue tasks, QueueModeOptions options)
+        public PlatformTaskEnqueuer(DeviceTaskQueue tasks, KrSettingQueueModeOptions options)
         {
             _tasks = tasks;
             _options = options;

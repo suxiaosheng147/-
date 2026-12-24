@@ -1,5 +1,7 @@
+using DahuaMachineDocking.Platform.KrSetting.Jobs;
 using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
+using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,13 +23,13 @@ namespace DahuaMachineDocking.WebApi.Controllers
     {
         private readonly DeviceManager _devices;
         private readonly DahuaSdkService _sdk;
-        private readonly DeviceSyncJob _syncJob;
+        private readonly KrDeviceSyncJob _syncJob;
         private readonly DeviceTaskQueue _tasks;
 
         public DevicesController(
             DeviceManager devices,
             DahuaSdkService sdk,
-            DeviceSyncJob syncJob,
+            KrDeviceSyncJob syncJob,
             DeviceTaskQueue tasks)
         {
             _devices = devices;
@@ -171,6 +173,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
             LinkTime = machine.LinkTime,
             AdminId = machine.adminId,
             AdminName = machine.adminName,
+            EventSubscription = _sdk.GetEventSubscriptionStatus(machine.MachineSN),
         };
     }
 }

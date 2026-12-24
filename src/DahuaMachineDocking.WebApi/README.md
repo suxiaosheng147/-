@@ -39,7 +39,7 @@ src/DahuaMachineDocking.WebApi/
 ├── Endpoints/             最小 API：健康检查 / 指标
 ├── Middleware/            鉴权 / 异常处理
 ├── Modules/               依赖注入模块注册
-├── Customize/             定时任务（设备同步 / 校时 / 看门狗 / 回执 / 远程配置）
+├── Customize/             通用设备定时任务（校时 / 看门狗）
 ├── Services/
 │   ├── Auth/              客户端与 token 管理
 │   ├── EventPipeline/     事件入库、队列、转发、抓拍投递
@@ -81,7 +81,7 @@ dotnet run --project src/DahuaMachineDocking.WebApi/DahuaMachineDocking.WebApi.c
 | `Dahua:TimeSync` / `Dahua:Time` | 设备校时与事件时区 |
 | `Dahua:ApiAuth` | 接口鉴权（**生产须 `Enabled=true`**） |
 | `Dahua:AlarmForward` | 事件下游转发目标（MSMQ / HTTP） |
-| `QueueMode` | 平台同步走任务队列的开关与回执参数 |
+| `Platform:KrSetting:QueueMode` | KrSetting 平台同步走任务队列的开关与回执参数 |
 | `Crontab` | 各定时任务 Cron 表达式 |
 | `DeviceRegister` / `DeviceWatchdog` | 注册监听重试与掉线判定 |
 

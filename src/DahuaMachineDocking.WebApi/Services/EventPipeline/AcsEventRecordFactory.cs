@@ -1,5 +1,4 @@
-using DahuaMachineDocking.WebApi.Data.EventStore;
-using DahuaMachineDocking.WebApi.Models.EventStore;
+using DahuaMachineDocking.Repository.Entities;
 using System.Globalization;
 using System.Text.Json;
 

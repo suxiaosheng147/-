@@ -1,3 +1,4 @@
+using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.Sdk.DeviceOps;
 
 namespace DahuaMachineDocking.Platform
