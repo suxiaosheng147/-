@@ -24,7 +24,7 @@
     <!-- 平台业务层自身命名空间 -->
     <Using Include="DahuaMachineDocking.Platform" />
     <Using Include="DahuaMachineDocking.Platform.Contracts" />
-    <Using Include="DahuaMachineDocking.Platform.KrSetting" />
+    <!-- 平台专属命名空间（如 KrSetting）不设全局 using，由具体适配器模块显式引用 -->
     <!-- 依赖 SDK 底座的命名空间 -->
     <Using Include="DahuaMachineDocking.Sdk" />
     <Using Include="DahuaMachineDocking.Sdk.DeviceModels" />

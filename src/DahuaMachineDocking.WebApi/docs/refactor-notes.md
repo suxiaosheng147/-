@@ -79,7 +79,7 @@
 
 - **人员同步**：按类别 `01 → 02 → 03` 逐类"拉取 → 执行 → 回执 → `Task.Delay(5000)`"，每类一个 batchId；认证模式按认证规则人员单批处理；
 - **门禁 / 请假 / 事件同步**：请求与回执报文保持原口径；
-- **队列模式**：每批任务入队带独立 `ReceiptBatchId` / `ReceiptChannel` / `ReceiptMetaJson`，由 `PlatformReceiptJob` 按批次回执，详见 [队列模式](queue-mode.md)。
+- **队列模式**：每批任务在 KR 回执库登记独立 `BatchId` / `Channel` / `MetaJson`，由 `KrPlatformReceiptJob` 按批次回执，详见 [队列模式](queue-mode.md)。
 
 行为等价的三处重点（改造中曾出现偏差，已按原行为恢复）：
 
@@ -123,6 +123,6 @@
 
 - [ ] 普通人员三类 `01→02→03` 拉取/回执/5s 节奏、队列模式每类一个 batchId — 改造前后抓包/日志一致
 - [ ] 认证人员 / 门禁 / 请假 / 事件请求与回执报文一致；失败文案为固定值
-- [ ] 构造旧载荷任务（`ReceiptChannel` / `ReceiptMetaJson` / 旧 `OperationMachineResult` JSON），回执可正常发送
+- [ ] 构造旧载荷任务（KR 回执库 `Channel` / `MetaJson` / 旧 `OperationMachineResult` JSON），回执可正常发送
 - [ ] 门禁事件端到端：SDK 回调 → 出口契约 → 宿主桥接 → 落库 / 转发
 - [ ] `GET /health`、`GET /api/system/sdk`、`GET /api/devices`、`GET /api/events/status` 正常，定时任务日志无异常

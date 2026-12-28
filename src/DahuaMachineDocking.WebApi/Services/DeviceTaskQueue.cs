@@ -51,11 +51,7 @@ namespace DahuaMachineDocking.WebApi.Services
         /// <summary>
         /// 任务入队：落库 + 投递，立即返回任务实体（含 TaskId）。
         /// </summary>
-        /// <param name="receipt">
-        /// 队列模式的平台回执元数据：非空时该任务参与"整批结束后回传平台"，由
-        /// <c>KrPlatformReceiptJob</c> 负责；为空则是普通任务（接口直调、不含回执）。
-        /// </param>
-        /// <param name="receiptBatchId">回执批次标识（一轮平台同步 = 一个批次）。</param>
+        /// <param name="taskId">预先生成的任务标识（用于先在回执库占位、再入队任务）；留空时自动生成。</param>
         public async Task<DeviceTask> EnqueueAsync(
             DeviceTaskType type,
             string deviceSn,
@@ -63,12 +59,11 @@ namespace DahuaMachineDocking.WebApi.Services
             CancellationToken cancellationToken = default,
             string? source = null,
             string? description = null,
-            PlatformReceiptMeta? receipt = null,
-            string? receiptBatchId = null)
+            string? taskId = null)
         {
             var task = new DeviceTask
             {
-                TaskId = Guid.NewGuid().ToString("D"),
+                TaskId = string.IsNullOrWhiteSpace(taskId) ? Guid.NewGuid().ToString("D") : taskId,
                 DeviceSn = (deviceSn ?? string.Empty).Trim(),
                 TaskType = type,
                 Status = DeviceTaskStatus.Pending,
@@ -76,10 +71,6 @@ namespace DahuaMachineDocking.WebApi.Services
                 MaxAttempts = Math.Max(_options.MaxAttempts, 1),
                 Source = source,
                 Description = description,
-                ReceiptState = receipt == null ? null : PlatformReceiptState.Pending,
-                ReceiptBatchId = receipt == null ? null : receiptBatchId,
-                ReceiptChannel = receipt?.Channel.ToString(),
-                ReceiptMetaJson = receipt == null ? null : JsonSerializer.Serialize(receipt, JsonOptions),
                 CreatedAt = DateTime.Now
             };
 
@@ -127,32 +118,10 @@ namespace DahuaMachineDocking.WebApi.Services
         public Task UpdateAsync(string taskId, Action<DeviceTask> mutate, CancellationToken cancellationToken = default)
             => _tasks.UpdateAsync(taskId, mutate, cancellationToken);
 
-        /// <summary>
-        /// 取待回执的任务（队列模式）：已到重试时间、按入队时间升序。
-        /// 回执任务按 <c>ReceiptBatchId</c> 分组后判断整批是否都已结束。
-        /// </summary>
-        public Task<List<DeviceTask>> QueryReceiptPendingAsync(int take, CancellationToken cancellationToken = default)
-            => _tasks.QueryReceiptPendingAsync(take, cancellationToken);
-
-        /// <summary>取指定回执批次的全部任务（回执任务据此判断"整批是否都已结束"）。</summary>
-        public Task<List<DeviceTask>> QueryReceiptByBatchAsync(string? batchId, CancellationToken cancellationToken = default)
-            => _tasks.QueryReceiptByBatchAsync(batchId, cancellationToken);
-
-        /// <summary>批量更新回执状态（回执成功后置 Sent，失败退避或终止）。</summary>
-        public Task UpdateReceiptAsync(
-            IReadOnlyCollection<string> taskIds,
-            string state,
-            bool incrementAttempts = false,
-            DateTime? nextAttemptAt = null,
-            CancellationToken cancellationToken = default)
-            => _tasks.UpdateReceiptAsync(taskIds, state, incrementAttempts, nextAttemptAt, cancellationToken);
-
-        /// <summary>
-        /// 把回执失败的任务重置为待回执（人工重发）：清零重试次数、清空下次尝试时间。
-        /// 由 <c>POST /api/tasks/receipts/retry</c> 调用。
-        /// </summary>
-        public Task<int> ResetReceiptFailedAsync(int take = 500, CancellationToken cancellationToken = default)
-            => _tasks.ResetReceiptFailedAsync(take, cancellationToken);
+        /// <summary>按任务标识批量查询（跨库回执聚合用）。</summary>
+        public Task<List<DeviceTask>> QueryByIdsAsync(
+            IReadOnlyCollection<string> taskIds, CancellationToken cancellationToken = default)
+            => _tasks.QueryByIdsAsync(taskIds, cancellationToken);
 
         /// <summary>重新排队一个失败 / 已取消的任务。</summary>
         public async Task<bool> RetryAsync(string taskId, CancellationToken cancellationToken = default)

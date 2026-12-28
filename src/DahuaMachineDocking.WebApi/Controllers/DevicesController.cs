@@ -1,4 +1,4 @@
-using DahuaMachineDocking.Platform.KrSetting.Jobs;
+using DahuaMachineDocking.Platform.Contracts;
 using DahuaMachineDocking.Sdk.DeviceOps;
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.Repository.Entities;
@@ -23,13 +23,13 @@ namespace DahuaMachineDocking.WebApi.Controllers
     {
         private readonly DeviceManager _devices;
         private readonly DahuaSdkService _sdk;
-        private readonly KrDeviceSyncJob _syncJob;
+        private readonly IPlatformDeviceSyncJob _syncJob;
         private readonly DeviceTaskQueue _tasks;
 
         public DevicesController(
             DeviceManager devices,
             DahuaSdkService sdk,
-            KrDeviceSyncJob syncJob,
+            IPlatformDeviceSyncJob syncJob,
             DeviceTaskQueue tasks)
         {
             _devices = devices;

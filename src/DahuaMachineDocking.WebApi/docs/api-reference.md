@@ -143,8 +143,8 @@
 | POST | `/api/access-control/persons/batch` | Body `PersonBatchIssueRequest` | `ApiResponse<EnqueueTaskResult>` | **异步** 批量下发 |
 | POST | `/api/access-control/persons/permission` | Body `SetPersonPermissionRequest` | `ApiResponse<EnqueueTaskResult>` | **异步** 修改门权限 |
 
-`IssuePersonRequest` 在基类上追加：`personName`、`sex`（true 男/false 女）、`door`（必填，0-63）、`code?`（幼儿编号）、`classId`。
-`PersonBatchIssueRequest`：`deviceSn`、`personType`、`items: PersonBatchItem[]`（≥1）；`PersonBatchItem`：`personId`、`personName`、`sex?`、`door`、`code?`、`classId`。
+`IssuePersonRequest` 在基类上追加：`personName`、`sex`（true 男/false 女）、`door`（门号，0-63）、`nTimeSectionNo?`（开门时段索引数组，最多 32 个、每项 0-63）、`code?`（幼儿编号）、`classId`。`door` 与 `nTimeSectionNo` 至少传一个，同时传时以 `nTimeSectionNo` 为准；设备下发写入 `nTimeSectionNo[0..N-1]`（对应门号列表）。
+`PersonBatchIssueRequest`：`deviceSn`、`personType`、`items: PersonBatchItem[]`（≥1）；`PersonBatchItem`：`personId`、`personName`、`sex?`、`door`、`nTimeSectionNo?`、`code?`、`classId`（`door` 与 `nTimeSectionNo` 至少传一个）。
 `SetPersonPermissionRequest`：追加 `personName?`、`doors: int[]`（≥1）、`timeSections?`、`specialDays?`、`firstEnterDoors?`、`validBeginTime?`、`validEndTime?`。
 
 `POST /persons/search` 说明：无过滤走设备侧真分页；有过滤（keyword / employeeNos / personType）按 `maxScanCount`（默认 1000，上限 5000）扫描内存过滤，结果可能截断，看 `truncated` 字段。
@@ -238,9 +238,9 @@
 | GET | `/api/tasks/stats` | 无 | `ApiResponse<TaskStatisticsModel>` | 任务统计 |
 | POST | `/api/tasks/{taskId}/retry` | Path | `ApiResponse<object?>` | 重试（仅 Failed/Canceled） |
 | DELETE | `/api/tasks/{taskId}` | Path | `ApiResponse<object?>` | 取消（仅 Pending） |
-| POST | `/api/tasks/receipts/retry` | Query `take=500` | `ApiResponse<ReceiptRetryResult>` | 重发回执（队列模式） |
+| POST | `/api/tasks/receipts/retry` | Query `take=500` | `ApiResponse<ReceiptRetryResult>` | 重发 KR 平台回执（队列模式） |
 
-`TaskStatisticsModel` 关键字段：`total`、`pending`、`running`、`succeeded`、`failed`、`canceled`、`maxRetained`、`receiptPending`、`receiptFailed`。
+`TaskStatisticsModel` 关键字段：`total`、`pending`、`running`、`succeeded`、`failed`、`canceled`、`maxRetained`。
 队列模式回执排障见 [queue-mode.md](queue-mode.md)。
 
 ### 4.11 系统 `/api/system`
@@ -293,7 +293,7 @@ Prometheus 指标族：`dahua_devices_online`、`dahua_device_ops_total/failed/s
 - `DELETE /api/tasks/{taskId}` 取消 `pending` 任务。
 - 任务类型 `DeviceTaskType`：`PersonIssue` / `PersonDelete` / `CardIssue` / `CardDelete` / `FaceIssue` / `FaceDelete` / `DoorSetTime` / `WeekScheduleSet` / `HolidaySet` / `PersonPermission` / `DeviceInit` / `PersonBatch` / `CardBatch` / `FaceBatch` / `PlatformPersonSync` / `PlatformAuthPersonSync` / `PlatformDoorSync` / `PlatformLeaveSync`。
 
-> 队列模式（`Platform:KrSetting:QueueMode:Enabled=true`）下平台同步任务还会带回执字段 `receiptState` / `receiptBatchId` / `receiptChannel` / `receiptAttempts` / `receiptNextAttemptAt`，详见 [queue-mode.md](queue-mode.md)。
+> 队列模式（`Platform:KrSetting:QueueMode:Enabled=true`）下，KR 平台回执元数据独立落在 `KrPlatformReceipts` 表（`Platform:KrSetting:ReceiptStore` 指定的独立库），不在 `DeviceTask` 响应中返回，详见 [queue-mode.md](queue-mode.md)。
 
 ## 6. DTO 字段参考
 

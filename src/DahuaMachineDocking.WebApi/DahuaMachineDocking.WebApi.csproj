@@ -99,7 +99,6 @@
     <!-- 平台业务 -->
     <Using Include="DahuaMachineDocking.Platform" />
     <Using Include="DahuaMachineDocking.Platform.Contracts" />
-    <Using Include="DahuaMachineDocking.Platform.KrSetting" />
   </ItemGroup>
 
   <!-- 分层引用：仓储底座 → SDK 底座 → 平台业务 → 宿主（本项目）；五个项目在 src/ 下平级 -->

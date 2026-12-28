@@ -408,7 +408,7 @@ namespace DahuaMachineDocking.Platform.KrSetting
                     Operation = item.method,
                     PlatformKey = item.dataId.ToString(),
                     GroupCode = item.groupID,
-                    Name = item.name ?? string.Empty,
+                    Name = item.groupID.ToString(),
                     TimePeriods = ToDeviceTimePeriods(item.TimePeriods),
                     HolidayGroupDatas = [],
                     FromTime1 = item.fromTime1 ?? string.Empty,
@@ -491,7 +491,7 @@ namespace DahuaMachineDocking.Platform.KrSetting
                     Operation = item.Method,
                     PlatformKey = item.Id.ToString(),
                     GroupCode = item.Code,
-                    Name = item.Name ?? string.Empty,
+                    Name = item.Code.ToString(),
                     TimePeriods = ToDeviceTimePeriods(item.TimePeriods),
                     HolidayGroupDatas = ToDeviceHolidayGroups(item.HolidayGroupDatas),
                 });
@@ -1191,7 +1191,7 @@ namespace DahuaMachineDocking.Platform.KrSetting
         /// <inheritdoc />
         public async Task SendReceiptAsync(PlatformReceiptContext context, CancellationToken ct)
         {
-            if (!Enum.TryParse<PlatformSyncChannel>(context.Channel, ignoreCase: true, out var parsed))
+            if (!Enum.TryParse<KrSyncChannel>(context.Channel, ignoreCase: true, out var parsed))
             {
                 LogHelper.Platform.Warn(
                     $"设备 {context.MachineSn} 的回执通道 {context.Channel} 无法识别，已跳过");
@@ -1200,25 +1200,25 @@ namespace DahuaMachineDocking.Platform.KrSetting
 
             switch (parsed)
             {
-                case PlatformSyncChannel.PersonNormal:
+                case KrSyncChannel.PersonNormal:
                     await SendPersonNormalReceiptAsync(context, ct);
                     break;
-                case PlatformSyncChannel.PersonAuthRule:
+                case KrSyncChannel.PersonAuthRule:
                     await SendAuthPersonReceiptAsync(context, ct);
                     break;
-                case PlatformSyncChannel.DoorNormal:
+                case KrSyncChannel.DoorNormal:
                     await SendDoorNormalReceiptAsync(context, ct);
                     break;
-                case PlatformSyncChannel.DoorAuthRule:
+                case KrSyncChannel.DoorAuthRule:
                     await SendAuthDoorReceiptAsync(context, ct);
                     break;
-                case PlatformSyncChannel.LeaveNormalSync:
+                case KrSyncChannel.LeaveNormalSync:
                     await SendNormalLeaveReceiptAsync(context, reset: false, ct);
                     break;
-                case PlatformSyncChannel.LeaveNormalReset:
+                case KrSyncChannel.LeaveNormalReset:
                     await SendNormalLeaveReceiptAsync(context, reset: true, ct);
                     break;
-                case PlatformSyncChannel.LeaveAuthRule:
+                case KrSyncChannel.LeaveAuthRule:
                     await SendAuthLeaveReceiptAsync(context, ct);
                     break;
             }

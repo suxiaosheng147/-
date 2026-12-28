@@ -1,10 +1,11 @@
 using DahuaMachineDocking.Repository.Entities;
-namespace DahuaMachineDocking.Platform
+
+namespace DahuaMachineDocking.Platform.KrSetting
 {
     /// <summary>
-    /// 队列模式下任务的回执通道：决定一批任务结束后用哪个平台接口、哪种报文回传结果。
+    /// KrSetting 队列模式下任务的回执通道：决定一批任务结束后用哪个平台接口、哪种报文回传结果。
     /// </summary>
-    public enum PlatformSyncChannel
+    public enum KrSyncChannel
     {
         /// <summary>普通同步 · 人员：成功 id 列表 → <c>Settings:ReturnDataUrl</c>，失败列表 → <c>Settings:ReturnErrorUrl</c>。</summary>
         PersonNormal = 0,
@@ -29,15 +30,15 @@ namespace DahuaMachineDocking.Platform
     }
 
     /// <summary>
-    /// 回执元数据：入队时随任务落库，回执任务据此还原平台报文所需字段。
+    /// KrSetting 回执元数据：入队时随任务落库，回执任务据此还原平台报文所需字段。
     /// </summary>
-    public sealed class PlatformReceiptMeta
+    public sealed class KrReceiptMeta
     {
         /// <summary>平台适配器标识（Platform:Provider）</summary>
         public string? ProviderId { get; set; }
 
         /// <summary>回执通道。</summary>
-        public PlatformSyncChannel Channel { get; set; }
+        public KrSyncChannel Channel { get; set; }
 
         /// <summary>普通同步：平台下发的数据 ID（人员 <c>PersonData.DataId</c>、门禁 <c>DoorData.dataId</c>）。</summary>
         public int? DataId { get; set; }

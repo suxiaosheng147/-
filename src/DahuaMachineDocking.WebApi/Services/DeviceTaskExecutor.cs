@@ -462,6 +462,7 @@ namespace DahuaMachineDocking.WebApi.Services
                     PersonName = item.PersonName,
                     Sex = item.Sex,
                     Door = item.Door,
+                    NTimeSectionNo = item.NTimeSectionNo,
                     Code = item.Code,
                     ClassId = item.ClassId,
                 };

@@ -1,3 +1,5 @@
+using DahuaMachineDocking.Platform.Contracts;
+
 namespace DahuaMachineDocking.Platform.KrSetting
 {
     /// <summary>
@@ -9,7 +11,7 @@ namespace DahuaMachineDocking.Platform.KrSetting
     /// 聚合成平台要求的报文再回传。<b>入队失败仍立即回执失败</b>，平台不会因为入队异常而卡住。
     /// </para>
     /// </summary>
-    public sealed class KrSettingQueueModeOptions
+    public sealed class KrSettingQueueModeOptions : IPlatformQueueMode
     {
         /// <summary>配置节名（相对于 <c>Platform:KrSetting</c>）。</summary>
         public const string SectionName = "QueueMode";
@@ -34,20 +36,5 @@ namespace DahuaMachineDocking.Platform.KrSetting
 
         /// <summary>回执最大尝试次数（含首次），超限后置为失败并停止重试。</summary>
         public int ReceiptMaxAttempts { get; set; } = 5;
-    }
-
-    /// <summary>
-    /// KrSetting 平台特有的定时任务 Cron 配置键（位于 <c>Platform:KrSetting:Crontab</c>）。
-    /// </summary>
-    public static class KrSettingCrontabKeys
-    {
-        /// <summary>设备信息同步定时器（认证规则/人员/卡/人脸/门禁）。</summary>
-        public const string SyncDevices = "Platform:KrSetting:Crontab:SyncDevices";
-
-        /// <summary>队列模式平台回执。</summary>
-        public const string PlatformReceipt = "Platform:KrSetting:Crontab:PlatformReceipt";
-
-        /// <summary>远程服务配置上报：设备 → 平台远程主机绑定。</summary>
-        public const string RemoteServiceConfig = "Platform:KrSetting:Crontab:RemoteServiceConfig";
     }
 }

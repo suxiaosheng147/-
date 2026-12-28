@@ -3,7 +3,7 @@ using DahuaMachineDocking.Sdk;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
-namespace DahuaMachineDocking.Platform.KrSetting.Jobs
+namespace DahuaMachineDocking.Platform.Jobs
 {
     /// <summary>
     /// 远程服务配置上报的一轮统计。
@@ -131,18 +131,9 @@ namespace DahuaMachineDocking.Platform.KrSetting.Jobs
     }
 
     /// <summary>
-    /// KrSetting：远程服务配置上报定时任务。
-    ///
-    /// <para>
-    /// 按 <c>Platform:KrSetting:Crontab:RemoteServiceConfig</c> 触发（默认每 2 分钟），遍历所有在线设备，
-    /// 逐台 <c>POST Platform:KrSetting:RemoteServiceConfigUrl</c>，
-    /// 报文详见 <see cref="RemoteServiceConfigPushRequest"/>。
-    /// </para>
-    ///
-    /// <para>
-    /// 作用：让平台拿到"这台设备归哪台大华主机管"的绑定（<c>TBRemoteServiceConfigMachineSn</c>），
-    /// 否则平台的人员 / 卡 / 人脸 / 门禁等设备级接口无法用设备 SN 反查主机。
-    /// </para>
+    /// 远程服务配置上报定时任务（平台无关）。
+    /// 按 <c>Platform:{Provider}:Crontab:RemoteServiceConfig</c> 触发（默认每 2 分钟），
+    /// 遍历所有在线设备，逐台委托当前平台适配器上报。
     /// </summary>
     public sealed class RemoteServiceConfigCronJob : CronBackgroundService
     {
@@ -150,9 +141,14 @@ namespace DahuaMachineDocking.Platform.KrSetting.Jobs
 
         public RemoteServiceConfigCronJob(
             RemoteServiceConfigPushService service,
+            IPlatformIntegration platform,
             IConfiguration configuration,
             ILogger<RemoteServiceConfigCronJob> logger)
-            : base(configuration, logger, KrSettingCrontabKeys.RemoteServiceConfig, "远程服务配置上报")
+            : base(
+                configuration,
+                logger,
+                PlatformCronKeys.For(platform.ProviderId, PlatformCronKeys.RemoteServiceConfig),
+                "远程服务配置上报")
         {
             _service = service;
         }

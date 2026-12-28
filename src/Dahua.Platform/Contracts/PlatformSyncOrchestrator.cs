@@ -15,17 +15,20 @@ namespace DahuaMachineDocking.Platform.Contracts
         private readonly PlatformCommandApplier _applier;
         private readonly IPlatformSyncQueue _queue;
         private readonly IDeviceOperations _operations;
+        private readonly IPlatformPolicy _policy;
 
         public PlatformSyncOrchestrator(
             IPlatformIntegration platform,
             PlatformCommandApplier applier,
             IPlatformSyncQueue queue,
-            IDeviceOperations operations)
+            IDeviceOperations operations,
+            IPlatformPolicy policy)
         {
             _platform = platform;
             _applier = applier;
             _queue = queue;
             _operations = operations;
+            _policy = policy;
         }
 
         /// <summary>对单台设备执行一轮平台同步</summary>
@@ -108,8 +111,11 @@ namespace DahuaMachineDocking.Platform.Contracts
                     await _platform.ReportPersonsAsync(machine.MachineSN, results, ct);
                 }
 
-                // 原实现每类回执后固定等待 5 秒（不可取消）
-                await Task.Delay(5000);
+                // 每类回执后的平台节奏等待（由适配器策略决定，如 KR 为 5 秒，不可取消）
+                if (_policy.PersonBatchDelay > TimeSpan.Zero)
+                {
+                    await Task.Delay(_policy.PersonBatchDelay);
+                }
             }
         }
 
@@ -257,7 +263,7 @@ namespace DahuaMachineDocking.Platform.Contracts
                     continue;
                 }
 
-                string prefix = KrPlatformPolicy.TryToDeviceUserPrefix(cmd.PersonType);
+                string prefix = _policy.TryToDeviceUserPrefix(cmd.PersonType);
                 string userId = $"{prefix}{cmd.PersonId}-{machine.MachineSN}";
                 string scope = cmd.AuthRuleProfile ? "认证规则" : string.Empty;
                 string action = reset ? "请假恢复" : "请假";

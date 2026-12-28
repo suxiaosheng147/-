@@ -39,6 +39,36 @@ namespace DahuaMachineDocking.Repository
             return services;
         }
 
+        /// <summary>KrSetting 回执库 Provider 选择（Sqlite / MySql / SqlServer）。</summary>
+        public static void ConfigureKrReceiptDb(DbContextOptionsBuilder builder, KrReceiptStoreOptions options)
+        {
+            var commandTimeout = Math.Max(options.CommandTimeoutSeconds, 1);
+
+            switch (options.ResolveProvider())
+            {
+                case AcsTaskStoreProvider.MySql:
+                    builder.UseMySql(
+                        RequireConnectionString(options.ConnectionString, KrReceiptStoreOptions.SectionName, "MySql"),
+                        MySqlServerVersion.Parse(string.IsNullOrWhiteSpace(options.ServerVersion) ? "8.0.36" : options.ServerVersion.Trim()),
+                        o => { o.CommandTimeout(commandTimeout); o.EnableRetryOnFailure(3); });
+                    break;
+
+                case AcsTaskStoreProvider.SqlServer:
+                    builder.UseSqlServer(
+                        RequireConnectionString(options.ConnectionString, KrReceiptStoreOptions.SectionName, "SqlServer"),
+                        o => { o.CommandTimeout(commandTimeout); o.EnableRetryOnFailure(3); });
+                    break;
+
+                default:
+                    var path = Path.GetFullPath(
+                        string.IsNullOrWhiteSpace(options.DatabasePath) ? "./storage/kr-receipts.db" : options.DatabasePath.Trim(),
+                        AppContext.BaseDirectory);
+                    EnsureDirectory(path);
+                    builder.UseSqlite($"Data Source={path}", o => o.CommandTimeout(commandTimeout));
+                    break;
+            }
+        }
+
         /// <summary>任务库 Provider 选择（Sqlite / MySql / SqlServer）。</summary>
         public static void ConfigureTaskDb(DbContextOptionsBuilder builder, AcsTaskQueueOptions options)
         {

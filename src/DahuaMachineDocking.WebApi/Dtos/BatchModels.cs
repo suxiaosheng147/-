@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using DahuaMachineDocking.Sdk;
 
 namespace DahuaMachineDocking.WebApi.Dtos
 {
@@ -20,7 +21,7 @@ namespace DahuaMachineDocking.WebApi.Dtos
     }
 
     /// <summary>人员批量明细项。</summary>
-    public class PersonBatchItem
+    public class PersonBatchItem : IValidatableObject
     {
         /// <summary>平台人员 ID。</summary>
         [Range(1, int.MaxValue, ErrorMessage = "平台人员 ID PersonId 必须大于 0")]
@@ -32,16 +33,29 @@ namespace DahuaMachineDocking.WebApi.Dtos
         /// <summary>性别：true=男，false=女。</summary>
         public bool? Sex { get; set; }
 
-        /// <summary>门禁号（写入设备的开门时段索引）。</summary>
-        [Required(ErrorMessage = "门禁号 Door 必填")]
+        /// <summary>门禁号 / 门号（写入设备的开门时段索引）。与 <see cref="NTimeSectionNo"/> 至少传一个。</summary>
         [Range(0, 63, ErrorMessage = "门禁号 Door 取值范围 0-63")]
         public int? Door { get; set; }
+
+        /// <summary>开门时段索引列表（对应设备 nTimeSectionNo，最多 32 个、每项 0-63）。</summary>
+        [TimeSectionNoList]
+        public List<int>? NTimeSectionNo { get; set; }
 
         /// <summary>幼儿编号（可选）。</summary>
         public string? Code { get; set; }
 
         /// <summary>班级 ID（可选）。</summary>
         public int ClassId { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (Door is null && (NTimeSectionNo is null || NTimeSectionNo.Count == 0))
+            {
+                yield return new ValidationResult(
+                    "门禁号 Door 或开门时段索引 nTimeSectionNo 至少填一个",
+                    [nameof(Door), nameof(NTimeSectionNo)]);
+            }
+        }
     }
 
     /// <summary>卡批量下发请求。</summary>

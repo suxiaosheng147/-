@@ -1,23 +1,27 @@
+using DahuaMachineDocking.Platform.Contracts;
 using DahuaMachineDocking.Repository.Entities;
 using DahuaMachineDocking.Sdk.DeviceOps;
 
-namespace DahuaMachineDocking.Platform
+namespace DahuaMachineDocking.Platform.KrSetting
 {
     /// <summary>
-    /// 队列模式入队封装：把统一同步命令转成入队请求（平台无关），
-    /// 实际持久化由宿主的 <see cref="IPlatformTaskEnqueuer"/> 实现，并带上回执元数据。
+    /// KrSetting 队列模式入队封装：把统一同步命令转成 KR 专属回执元数据并登记回执。
+    /// 实际持久化由宿主的 <see cref="IPlatformTaskEnqueuer"/> 实现。
     /// </summary>
-    public sealed class PlatformSyncQueue : IPlatformSyncQueue
+    public sealed class KrPlatformSyncQueue : IPlatformSyncQueue
     {
-        private readonly IPlatformTaskEnqueuer _enqueuer;
+        private readonly KrPlatformTaskEnqueuer _enqueuer;
         private readonly IPlatformIntegration _platform;
+        private readonly IPlatformPolicy _policy;
 
-        public PlatformSyncQueue(
-            IPlatformTaskEnqueuer enqueuer,
-            IPlatformIntegration platform)
+        public KrPlatformSyncQueue(
+            KrPlatformTaskEnqueuer enqueuer,
+            IPlatformIntegration platform,
+            IPlatformPolicy policy)
         {
             _enqueuer = enqueuer;
             _platform = platform;
+            _policy = policy;
         }
 
         /// <inheritdoc />
@@ -31,10 +35,10 @@ namespace DahuaMachineDocking.Platform
             DeviceConnection machine, PersonSyncCommand command, string batchId, CancellationToken cancellationToken = default)
         {
             bool authRule = command.AuthRuleProfile;
-            var receipt = new PlatformReceiptMeta
+            var receipt = new KrReceiptMeta
             {
                 ProviderId = _platform.ProviderId,
-                Channel = authRule ? PlatformSyncChannel.PersonAuthRule : PlatformSyncChannel.PersonNormal,
+                Channel = authRule ? KrSyncChannel.PersonAuthRule : KrSyncChannel.PersonNormal,
                 DataId = authRule ? null : ParseInt(command.PlatformKey),
                 PlatformId = authRule ? ParseGuid(command.PlatformKey) : null,
                 ReturnDataType = authRule ? 0 : DataTypeOf(command.PersonType),
@@ -45,7 +49,7 @@ namespace DahuaMachineDocking.Platform
 
             string description = authRule
                 ? $"平台同步·认证规则人员 {command.PersonType}{command.PersonId}"
-                : $"平台同步·{Describe(command.Operation)}人员 {KrPlatformPolicy.TryToDeviceUserPrefix(command.PersonType)}{command.PersonId}";
+                : $"平台同步·{Describe(command.Operation)}人员 {_policy.TryToDeviceUserPrefix(command.PersonType)}{command.PersonId}";
 
             return EnqueueAsync(
                 machine,
@@ -54,6 +58,7 @@ namespace DahuaMachineDocking.Platform
                 receipt,
                 batchId,
                 description,
+                KrCommandDedup.BuildPersonFingerprint(command),
                 cancellationToken);
         }
 
@@ -62,10 +67,10 @@ namespace DahuaMachineDocking.Platform
             DeviceConnection machine, DoorSyncCommand command, string batchId, CancellationToken cancellationToken = default)
         {
             bool authRule = command.AuthRuleProfile;
-            var receipt = new PlatformReceiptMeta
+            var receipt = new KrReceiptMeta
             {
                 ProviderId = _platform.ProviderId,
-                Channel = authRule ? PlatformSyncChannel.DoorAuthRule : PlatformSyncChannel.DoorNormal,
+                Channel = authRule ? KrSyncChannel.DoorAuthRule : KrSyncChannel.DoorNormal,
                 DataId = authRule ? null : ParseInt(command.PlatformKey),
                 PlatformId = authRule ? ParseGuid(command.PlatformKey) : null,
             };
@@ -81,6 +86,7 @@ namespace DahuaMachineDocking.Platform
                 receipt,
                 batchId,
                 description,
+                KrCommandDedup.BuildDoorFingerprint(command),
                 cancellationToken);
         }
 
@@ -90,19 +96,19 @@ namespace DahuaMachineDocking.Platform
         {
             bool authRule = command.AuthRuleProfile;
             var channel = authRule
-                ? PlatformSyncChannel.LeaveAuthRule
+                ? KrSyncChannel.LeaveAuthRule
                 : command.Reset
-                    ? PlatformSyncChannel.LeaveNormalReset
-                    : PlatformSyncChannel.LeaveNormalSync;
+                    ? KrSyncChannel.LeaveNormalReset
+                    : KrSyncChannel.LeaveNormalSync;
 
-            var receipt = new PlatformReceiptMeta
+            var receipt = new KrReceiptMeta
             {
                 ProviderId = _platform.ProviderId,
                 Channel = channel,
                 PlatformId = ParseGuid(command.PlatformKey),
             };
 
-            string userId = $"{KrPlatformPolicy.TryToDeviceUserPrefix(command.PersonType)}{command.PersonId}-{machine.MachineSN}";
+            string userId = $"{_policy.TryToDeviceUserPrefix(command.PersonType)}{command.PersonId}-{machine.MachineSN}";
             string description = $"平台同步·{(command.Reset ? "请假恢复" : "请假")} {userId}";
 
             return EnqueueAsync(
@@ -112,6 +118,7 @@ namespace DahuaMachineDocking.Platform
                 receipt,
                 batchId,
                 description,
+                KrCommandDedup.BuildLeaveFingerprint(command),
                 cancellationToken);
         }
 
@@ -119,9 +126,10 @@ namespace DahuaMachineDocking.Platform
             DeviceConnection machine,
             DeviceTaskType type,
             object payload,
-            PlatformReceiptMeta receipt,
+            KrReceiptMeta receipt,
             string batchId,
             string description,
+            string? dedupKey,
             CancellationToken cancellationToken)
         {
             if (!Enabled || machine == null || string.IsNullOrWhiteSpace(machine.MachineSN))
@@ -139,6 +147,7 @@ namespace DahuaMachineDocking.Platform
                     description,
                     receipt,
                     batchId,
+                    KrCommandDedup.WithDevice(machine.MachineSN, dedupKey),
                     cancellationToken);
             }
             catch (OperationCanceledException)

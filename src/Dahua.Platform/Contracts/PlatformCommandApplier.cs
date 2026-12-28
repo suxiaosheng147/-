@@ -13,10 +13,12 @@ namespace DahuaMachineDocking.Platform.Contracts
     public sealed class PlatformCommandApplier
     {
         private readonly IDeviceOperations _operations;
+        private readonly IPlatformPolicy _policy;
 
-        public PlatformCommandApplier(IDeviceOperations operations)
+        public PlatformCommandApplier(IDeviceOperations operations, IPlatformPolicy policy)
         {
             _operations = operations;
+            _policy = policy;
         }
 
         /// <summary>应用一条人员同步命令</summary>
@@ -86,7 +88,7 @@ namespace DahuaMachineDocking.Platform.Contracts
         public async Task<LeaveSyncResult> ApplyLeaveAsync(
             DeviceConnection machine, LeaveSyncCommand cmd, CancellationToken ct = default)
         {
-            string prefix = KrPlatformPolicy.TryToDeviceUserPrefix(cmd.PersonType);
+            string prefix = _policy.TryToDeviceUserPrefix(cmd.PersonType);
             string userId = $"{prefix}{cmd.PersonId}-{machine.MachineSN}";
 
             var person = new Person
@@ -132,7 +134,7 @@ namespace DahuaMachineDocking.Platform.Contracts
         private async Task<PersonSyncResult> ApplyNormalPersonAsync(
             DeviceConnection machine, PersonSyncCommand cmd, CancellationToken ct)
         {
-            string prefix = KrPlatformPolicy.TryToDeviceUserPrefix(cmd.PersonType);
+            string prefix = _policy.TryToDeviceUserPrefix(cmd.PersonType);
             var person = ToPersonData(cmd);
 
             return cmd.Operation switch
@@ -402,7 +404,7 @@ namespace DahuaMachineDocking.Platform.Contracts
         {
             if (cmd.Operation == PersonSyncOperation.Delete)
             {
-                string prefix = KrPlatformPolicy.TryToDeviceUserPrefix(cmd.PersonType);
+                string prefix = _policy.TryToDeviceUserPrefix(cmd.PersonType);
                 var person = new PersonData { PersonId = cmd.PersonId };
                 try
                 {
@@ -440,7 +442,7 @@ namespace DahuaMachineDocking.Platform.Contracts
                 }
             }
 
-            string userId = $"{KrPlatformPolicy.TryToDeviceUserPrefix(cmd.PersonType)}{cmd.PersonId}-{machine.MachineSN}";
+            string userId = $"{_policy.TryToDeviceUserPrefix(cmd.PersonType)}{cmd.PersonId}-{machine.MachineSN}";
             var input = new DevicePersonApplyInput
             {
                 DeviceUserId = userId,
@@ -528,8 +530,10 @@ namespace DahuaMachineDocking.Platform.Contracts
 
         #region 门禁
 
-        private static DoorData CreateDeleteDoorData() => new()
+        private static DoorData CreateDeleteDoorData(int groupId) => new()
         {
+            groupID = groupId,
+            name = groupId.ToString(),
             fromTime1 = "00:00:00",
             toTime1 = "00:01:00",
             fromTime2 = string.Empty,
@@ -545,7 +549,7 @@ namespace DahuaMachineDocking.Platform.Contracts
         {
             if (cmd.Operation == 3)
             {
-                var deleteData = CreateDeleteDoorData();
+                var deleteData = CreateDeleteDoorData(cmd.GroupCode);
                 var deleteResult = await _operations.SetDoorTimeAsync(machine, deleteData, ct);
                 return new DoorSyncResult
                 {
@@ -563,6 +567,7 @@ namespace DahuaMachineDocking.Platform.Contracts
             var doorData = new DoorData
             {
                 groupID = cmd.GroupCode,
+                name = cmd.GroupCode.ToString(),
                 method = cmd.Operation,
                 TimePeriods = cmd.TimePeriods,
                 fromTime1 = cmd.FromTime1,
@@ -593,7 +598,7 @@ namespace DahuaMachineDocking.Platform.Contracts
         {
             if (cmd.Operation == 3)
             {
-                var deleteData = CreateDeleteDoorData();
+                var deleteData = CreateDeleteDoorData(cmd.GroupCode);
                 var deleteResult = await _operations.SetDoorTimeAsync(machine, deleteData, ct);
                 return new DoorSyncResult
                 {
@@ -610,10 +615,10 @@ namespace DahuaMachineDocking.Platform.Contracts
             var doorData = new DoorData
             {
                 groupID = cmd.GroupCode,
+                name = cmd.GroupCode.ToString(),
                 method = cmd.Operation,
                 TimePeriods = cmd.TimePeriods,
                 HolidayGroupDatas = cmd.HolidayGroupDatas,
-                name = cmd.Name,
             };
 
             var timeResult = await _operations.SetDoorTimeWithDetailAsync(machine, doorData, ct);

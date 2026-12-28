@@ -3,6 +3,37 @@ using System.ComponentModel.DataAnnotations;
 namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
+    /// 校验开门时段索引列表（对应设备 <c>nTimeSectionNo</c>）：最多 32 项，每项 0-63。
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Property)]
+    public sealed class TimeSectionNoListAttribute : ValidationAttribute
+    {
+        /// <summary>设备 <c>nTimeSectionNo</c> 数组容量。</summary>
+        public const int MaxCount = 32;
+
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+        {
+            if (value is not IEnumerable<int> list)
+            {
+                return ValidationResult.Success;
+            }
+
+            var items = list.ToList();
+            if (items.Count > MaxCount)
+            {
+                return new ValidationResult($"开门时段索引 nTimeSectionNo 最多 {MaxCount} 个");
+            }
+
+            if (items.Any(v => v is < 0 or > 63))
+            {
+                return new ValidationResult("开门时段索引 nTimeSectionNo 取值范围 0-63");
+            }
+
+            return ValidationResult.Success;
+        }
+    }
+
+    /// <summary>
     /// 人员类型（平台口径 ↔ 设备下发前缀）
     /// </summary>
     public static class PersonTypes
@@ -56,7 +87,7 @@ namespace DahuaMachineDocking.Sdk
     /// 下发人员基本信息（新增/修改），不含卡与人脸。
     /// 卡请调用 /api/access-control/cards/issue，人脸请调用 /api/access-control/faces/issue。
     /// </summary>
-    public class IssuePersonRequest : DeviceScopedRequest
+    public class IssuePersonRequest : DeviceScopedRequest, IValidatableObject
     {
         /// <summary>
         /// 人员姓名
@@ -69,12 +100,19 @@ namespace DahuaMachineDocking.Sdk
         public bool? Sex { get; set; }
 
         /// <summary>
-        /// 门禁号：写入设备的开门时段索引 nTimeSectionNo[0]，
-        /// 需填设备上已配置的时段编号（必填，不传返回 400）
+        /// 门禁号 / 门号：写入设备的开门时段索引 nTimeSectionNo[0]，
+        /// 需填设备上已配置的时段编号；与 <see cref="NTimeSectionNo"/> 至少传一个，
+        /// 同时传时以 <see cref="NTimeSectionNo"/> 为准。
         /// </summary>
-        [Required(ErrorMessage = "门禁号 Door 必填")]
         [Range(0, 63, ErrorMessage = "门禁号 Door 取值范围 0-63")]
         public int? Door { get; set; }
+
+        /// <summary>
+        /// 开门时段索引列表（对应设备 nTimeSectionNo，最多 32 个、每项 0-63）。
+        /// 用于一次下发多个门/时段；不传时回退为 <c>[Door ?? 0]</c>。
+        /// </summary>
+        [TimeSectionNoList]
+        public List<int>? NTimeSectionNo { get; set; }
 
         /// <summary>
         /// 幼儿编号（可选）
@@ -85,6 +123,16 @@ namespace DahuaMachineDocking.Sdk
         /// 班级ID（可选）
         /// </summary>
         public int ClassId { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (Door is null && (NTimeSectionNo is null || NTimeSectionNo.Count == 0))
+            {
+                yield return new ValidationResult(
+                    "门禁号 Door 或开门时段索引 nTimeSectionNo 至少填一个",
+                    [nameof(Door), nameof(NTimeSectionNo)]);
+            }
+        }
     }
 
     /// <summary>

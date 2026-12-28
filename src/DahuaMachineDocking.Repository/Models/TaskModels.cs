@@ -64,11 +64,5 @@ namespace DahuaMachineDocking.Repository.Models
 
         /// <summary>任务表保留上限（超出后清理最旧的已结束任务）</summary>
         public int MaxRetained { get; set; }
-
-        /// <summary>待回执数量（队列模式：任务已结束，结果还没回传平台）</summary>
-        public int ReceiptPending { get; set; }
-
-        /// <summary>回执失败数量（重试次数用尽，需要人工介入）</summary>
-        public int ReceiptFailed { get; set; }
     }
 }

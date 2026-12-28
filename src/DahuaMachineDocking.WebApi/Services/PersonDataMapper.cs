@@ -23,6 +23,9 @@ namespace DahuaMachineDocking.WebApi.Services
                 ClassId = request.ClassId,
                 Code = request.Code,
                 Door = request.Door ?? 0,
+                NTimeSectionNo = request.NTimeSectionNo?.Count > 0
+                    ? request.NTimeSectionNo.ToList()
+                    : [request.Door ?? 0],
                 Method = PersonMethod.Add,
             };
         }

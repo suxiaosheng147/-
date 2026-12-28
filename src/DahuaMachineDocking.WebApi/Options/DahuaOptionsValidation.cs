@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
 
+using DahuaMachineDocking.Platform.KrSetting;
+
 namespace DahuaMachineDocking.WebApi.Options
 {
     /// <summary>

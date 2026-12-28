@@ -1,5 +1,6 @@
 using DahuaMachineDocking.WebApi.Dtos;
 using DahuaMachineDocking.Repository.Entities;
+using DahuaMachineDocking.Platform.Contracts;
 using DahuaMachineDocking.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,10 +21,12 @@ namespace DahuaMachineDocking.WebApi.Controllers
     public sealed class TasksController : ControllerBase
     {
         private readonly DeviceTaskQueue _queue;
+        private readonly IPlatformReceiptAdmin _receipts;
 
-        public TasksController(DeviceTaskQueue queue)
+        public TasksController(DeviceTaskQueue queue, IPlatformReceiptAdmin receipts)
         {
             _queue = queue;
+            _receipts = receipts;
         }
 
         /// <summary>查询单个任务的执行结果。</summary>
@@ -114,11 +117,11 @@ namespace DahuaMachineDocking.WebApi.Controllers
         }
 
         /// <summary>
-        /// 重发回执（队列模式）：把回执失败的任务重新置为待回执，由 <c>KrPlatformReceiptJob</c> 再发一次。
+        /// 重发 KR 平台回执（队列模式）：把回执失败的记录重新置为待回执，由 <c>KrPlatformReceiptJob</c> 再发一次。
         ///
         /// <para>
-        /// 用于平台接口一度不可达、回执重试用尽（<c>ReceiptState=Failed</c>）后的人工补救。
-        /// 队列模式未启用时没有这类任务，返回 0 条。
+        /// 用于平台接口一度不可达、回执重试用尽（<c>KrPlatformReceipts.State=Failed</c>）后的人工补救。
+        /// 队列模式未启用时没有这类记录，返回 0 条。
         /// </para>
         /// </summary>
         [HttpPost("receipts/retry")]
@@ -126,7 +129,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
             [FromQuery] int take = 500,
             CancellationToken cancellationToken = default)
         {
-            int count = await _queue.ResetReceiptFailedAsync(take, cancellationToken);
+            int count = await _receipts.ResetFailedAsync(take, cancellationToken);
 
             return ApiResponse<ReceiptRetryResult>.Ok(
                 new ReceiptRetryResult { Reset = count },

@@ -50,6 +50,11 @@ namespace DahuaMachineDocking.Sdk.DeviceModels
         /// <summary>门禁号（写入设备用户开门时段索引）</summary>
         public int Door { get; set; }
 
+        /// <summary>
+        /// 开门时段索引列表（写入设备 <c>nTimeSectionNo</c>；为空时回退为 <c>[Door]</c>）。
+        /// </summary>
+        public List<int>? NTimeSectionNo { get; set; }
+
         /// <summary>假日组</summary>
         [DisplayName("假日组")]
         public List<int> HolidayGroupCode { get; set; } = [];

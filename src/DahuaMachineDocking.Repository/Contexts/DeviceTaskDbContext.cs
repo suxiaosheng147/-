@@ -35,17 +35,10 @@ namespace DahuaMachineDocking.Repository.Contexts
             entity.Property(x => x.Source).HasMaxLength(64);
             entity.Property(x => x.Description).HasMaxLength(512);
 
-            // 队列模式回执字段（KrPlatformReceiptJob 按 ReceiptState 扫描待回执任务）
-            entity.Property(x => x.ReceiptState).HasMaxLength(16);
-            entity.Property(x => x.ReceiptBatchId).HasMaxLength(64);
-            entity.Property(x => x.ReceiptChannel).HasMaxLength(32);
-
             entity.HasIndex(x => x.DeviceSn);
             entity.HasIndex(x => x.Status);
             entity.HasIndex(x => x.CreatedAt);
             entity.HasIndex(x => new { x.Status, x.NextAttemptAt });
-            entity.HasIndex(x => new { x.ReceiptState, x.ReceiptNextAttemptAt });
-            entity.HasIndex(x => x.ReceiptBatchId);
         }
     }
 }

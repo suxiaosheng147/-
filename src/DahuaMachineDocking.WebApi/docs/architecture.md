@@ -44,7 +44,7 @@
 | `IDeviceStatusListener` | 底座（同上文件） | 宿主 `DeviceEventBridge` | 设备掉线通知 → 宿主把未完成设备任务置失败 |
 | `IPlatformTaskEnqueuer` | 平台 `Contracts/IPlatformTaskEnqueuer.cs` | 宿主 `Services/PlatformTaskEnqueuer.cs` | 平台同步命令落宿主任务库，平台内核不认识 `DeviceTaskQueue` |
 
-此外 `IPlatformSyncQueue` 由平台内部 `PlatformSyncQueue` 实现，是队列模式入队抽象（`Enabled`、`NewBatchId()`、`TryEnqueuePersonAsync/DoorAsync/LeaveAsync`）。
+此外 `IPlatformSyncQueue` 由具体平台实现（当前为 `KrSetting/KrPlatformSyncQueue`），是队列模式入队抽象（`Enabled`、`NewBatchId()`、`TryEnqueuePersonAsync/DoorAsync/LeaveAsync`）。
 
 ## 3. 各层职责
 
@@ -67,19 +67,30 @@
 **对外契约（`Contracts/`）**
 
 - `IPlatformIntegration`：平台适配器统一契约（`ProviderId`、概览、流式拉取人员/门禁/请假/事件、直发回执 `ReportXxxAsync`、队列整批回执 `SendReceiptAsync`、远程服务配置上报）。类注释明确：核心编排只依赖本契约与 `IDeviceOperations`，不感知具体平台的 URL、鉴权、报文模型与同步模式。
+- `IPlatformPolicy`：平台策略（设备用户 ID 前缀、人员批次节奏）；通用编排与命令执行器只依赖该接口。
 - `IPlatformSyncQueue` / `IPlatformTaskEnqueuer`：见第 2 节。
+- `IPlatformQueueMode` / `IPlatformDeviceSyncJob` / `IPlatformStorageInitializer` / `IPlatformReceiptAdmin`：宿主与平台模块之间的通用开关、手动同步、建表与回执运维入口。
+- `PlatformCronKeys`：平台定时任务 Cron 键统一口径 `Platform:{Provider}:Crontab:{Key}`。
 - `PlatformSyncOrchestrator`：同步编排主线。
 - `PlatformCommandApplier`：把平台命令组合成底座通用能力调用（直发与队列两条路径**共用**，保证行为一致）。
 - `PlatformModels.cs`：平台无关交互模型（`PersonSyncCommand` / `DoorSyncCommand` / `LeaveSyncCommand` / `PersonBatch` / 回执上下文等）。
 
+**通用平台定时任务（`Jobs/`，平台无关）**
+
+- `PlatformDeviceSyncJob`：按 `Platform:{Provider}:Crontab:SyncDevices` 遍历在线设备调 `PlatformSyncOrchestrator`，并提供手动同步入口（`IPlatformDeviceSyncJob`）。
+- `RemoteServiceConfigCronJob` / `RemoteServiceConfigPushService`：按 `Platform:{Provider}:Crontab:RemoteServiceConfig` 逐台上报设备绑定。
+
 **KrSetting 适配器（`KrSetting/`）**
 
 - `KrSettingPlatformIntegration`（约 1400 行）：承担平台概览、拉取、直发回执、队列整批回执、远程服务配置上报的全部协议细节。
+- `KrSettingPlatformModule`：KR 专属注册入口（选项、API 客户端、`IPlatformPolicy`、回执库、`IPlatformSyncQueue`、回执任务）。
 - `KrPlatformApiClient`：平台 HTTP 客户端；调用不向下透传取消令牌（恢复原行为，避免"已拉数据未回执丢失"）。
 - `KrPlatformDtos/`：平台 wire DTO（保留 `[JsonProperty]` 与 Newtonsoft 序列化口径）；旧任务兼容 `OperationMachineResult` 保留 JSON 形状。
 - `KrSettingOptions`：`Platform:KrSetting` 配置绑定（平台接口地址唯一来源）。
-- `KrPlatformPolicy`：KR 人员类型 `01/02/03` → 设备用户 ID 前缀 `10/20/30`（KR 业务口径，不属底座）。
-- `DahuaPlatformModule`：按 `Platform:Provider` 校验（当前硬校验仅支持 `KrSetting`），注册各契约单例。
+- `KrPlatformPolicy`：实现 `IPlatformPolicy`，KR 人员类型 `01/02/03` → 设备用户 ID 前缀 `10/20/30`、人员批次间隔 5 秒（KR 业务口径，不属底座）。
+- `KrPlatformSyncModels` / `KrPlatformSyncQueue` / `KrPlatformTaskEnqueuer` / `KrCommandDedup`：KR 回执通道、回执元数据、入队装饰与在途去重（KR 专属）。
+- `KrPlatformReceiptMaintenance`：把宿主运维契约（建表 / 回执失败重置）适配到 KR 回执库仓储。
+- `DahuaPlatformModule`（根）：只注册平台无关服务，并按 `Platform:Provider` 分派到 `AddKrSettingPlatform`（新增平台在此加分支 + 对应 `XxxPlatformModule`）。
 
 **同步流程（`PlatformSyncOrchestrator.SyncDeviceAsync`）**
 
@@ -96,7 +107,7 @@ GetOverviewAsync ── NeedInit? ──▶ IDeviceOperations.InitAsync ──�
 ```
 
 - 每步若 `_queue.Enabled` 则入队（入队失败即时回执失败），否则经 `PlatformCommandApplier` 逐条执行后回执。
-- 队列模式每批任务带 `ReceiptBatchId` / `ReceiptChannel` / `ReceiptMetaJson`，由 `KrPlatformReceiptJob` 整批回执。详见 [队列模式](queue-mode.md)。
+- 队列模式每批任务的 KR 回执元数据独立登记在 `KrPlatformReceipts`（KR 回执库，与任务库分离），由 `KrPlatformReceiptJob` 整批回执。详见 [队列模式](queue-mode.md)。
 - 平台 HTTP 请求与回执报文口径、5 秒类别节奏、固定失败文案为硬约束，改造前后保持等价，见 [重构与迁移说明](refactor-notes.md)。
 
 ### 3.3 宿主 `DahuaMachineDocking.WebApi`
@@ -109,13 +120,13 @@ GetOverviewAsync ── NeedInit? ──▶ IDeviceOperations.InitAsync ──�
   | `DeviceWatchdogJob` | `Crontab:DeviceWatchdog` / `*/3 * * * *` | 主动探活，连续 `MaxFailures`（默认 3）失败判定"假在线"并移出设备池 |
   | `DeviceTimeJob` | `Crontab:DeviceTime` / `*/30 * * * *` | NTP 优先取基准，偏差超 `ToleranceSeconds`（默认 30）才下发校时；受 `Dahua:TimeSync:Enabled` 控制 |
 
-  KrSetting 平台侧定时任务位于 `Dahua.Platform/KrSetting/Jobs/`（由 `DahuaPlatformModule` 注册，同样继承 `CronBackgroundService`）：
+  平台侧定时任务分为平台无关（`Dahua.Platform/Jobs/`）与平台专属（`Dahua.Platform/KrSetting/Jobs/`），均由 `DahuaPlatformModule` / `KrSettingPlatformModule` 注册（继承 `CronBackgroundService`），Cron 键统一为 `Platform:{Provider}:Crontab:{Key}`：
 
   | 任务 | Cron 键 / 默认 | 职责 |
   |---|---|---|
-  | `KrDeviceSyncJob` | `Platform:KrSetting:Crontab:SyncDevices` / `*/1 * * * *` | 遍历在线设备调 `PlatformSyncOrchestrator.SyncDeviceAsync`；同时提供手动同步入口 |
-  | `KrPlatformReceiptJob` | `Platform:KrSetting:Crontab:PlatformReceipt` / `*/1 * * * *` | 队列模式扫描 `ReceiptState=Pending` 任务按批次聚合回执；受 `Platform:KrSetting:QueueMode:Enabled` 控制 |
-  | `RemoteServiceConfigCronJob` | `Platform:KrSetting:Crontab:RemoteServiceConfig` / `*/2 * * * *` | 逐台上报"设备→远程主机"绑定，单台失败不中断整轮 |
+  | `PlatformDeviceSyncJob` | `Platform:{Provider}:Crontab:SyncDevices` / `*/1 * * * *` | 遍历在线设备调 `PlatformSyncOrchestrator.SyncDeviceAsync`；同时提供手动同步入口（`IPlatformDeviceSyncJob`） |
+  | `RemoteServiceConfigCronJob` | `Platform:{Provider}:Crontab:RemoteServiceConfig` / `*/2 * * * *` | 逐台上报"设备→远程主机"绑定，单台失败不中断整轮 |
+  | `KrPlatformReceiptJob`（KR 专属） | `Platform:{Provider}:Crontab:PlatformReceipt` / `*/1 * * * *` | 队列模式扫描 KR 回执库 `State=Pending` 登记按批次聚合回执；受 `Platform:KrSetting:QueueMode:Enabled` 控制 |
 - **任务与存储**：`Services/Tasks`、`Services/Queue`、`Data/DeviceTaskDbContext`（任务库，Sqlite / MySql / SqlServer）。
 - **事件管线（`Services/EventPipeline/`、`Services/Queue/`）**：`DeviceEventBridge` → `SnapEventIngestService`（内存 Channel，回调线程零 IO）→ `SnapEventDispatchWorker` / `SnapEventDispatcher`（落图 + 组 `Events`）→ `AcsEventPublisher`（有界 Channel，满则落 `AcsEventSpool`）→ `AcsEventQueueConsumerService`（`None/MSMQ/RabbitMQ`）→ 事件库入库（按去重键幂等）+ `AcsAlarmForwardService` 转发（仅对真正新增事件）。
   - 详见 [抓拍事件投递链路](event-ingest.md)、[报警转发](alarm-forward.md)、[事件字段映射与去重](event-type-map.md)。
@@ -189,7 +200,7 @@ app.Run()
 
 1. **设备上线**：设备主动注册 → SDK 监听 → `OnServiceOnline` 入待处理表 → 后台登录入池 → 开启实时事件监听。
 2. **门禁事件**：`OnAnalyzerData` → `DahuaEventMapper` 投影 → `IDeviceEventSink`（宿主 `DeviceEventBridge`）→ 内存 Channel → 落图 + 组包 → 事件队列 → 入库（幂等）+ 报警转发（仅新增事件）。
-3. **平台同步**：定时 `KrDeviceSyncJob` → `PlatformSyncOrchestrator`（拉取 → 设备执行/入队 → 回执）→ 队列模式由 `KrPlatformReceiptJob` 整批回执。
+3. **平台同步**：定时 `PlatformDeviceSyncJob` → `PlatformSyncOrchestrator`（拉取 → 设备执行/入队 → 回执）→ 队列模式由 `KrPlatformReceiptJob` 整批回执。
 4. **接口下发**：Controller → 任务入队 → `DeviceTaskExecutor` 经 `IDeviceOperations` 执行 → 结果落任务库，客户端轮询 `GET /api/tasks/{id}`。
 
 ---

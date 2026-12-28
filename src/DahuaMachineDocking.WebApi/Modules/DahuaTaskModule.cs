@@ -1,6 +1,7 @@
 using DahuaMachineDocking.Repository.Repositories;
 using DahuaMachineDocking.WebApi.Services;
 using DahuaMachineDocking.Platform;
+using DahuaMachineDocking.Platform.Contracts;
 
 namespace DahuaMachineDocking.WebApi.Modules
 {
@@ -9,7 +10,8 @@ namespace DahuaMachineDocking.WebApi.Modules
     ///
     /// <para>
     /// 任务执行链路的设备侧实现（<c>DeviceTaskExecutor</c> → <c>Distribute/*</c>）保持原样，
-    /// 数据库访问由仓储层 <see cref="IDeviceTaskRepository"/> 承担。
+    /// 数据库访问由仓储层 <see cref="IDeviceTaskRepository"/> 承担；平台专属存储的建表
+    /// 由平台层通过 <see cref="IPlatformStorageInitializer"/> 提供。
     /// </para>
     /// </summary>
     public static class DahuaTaskModule
@@ -20,13 +22,6 @@ namespace DahuaMachineDocking.WebApi.Modules
             services.AddSingleton<DeviceTaskQueue>();
             services.AddSingleton<DeviceTaskExecutor>();
 
-            // 队列模式参数；平台同步入队实现由 DahuaPlatformModule 注册（IPlatformSyncQueue）
-            var queueModeOptions = configuration.GetSection(KrSettingQueueModeOptions.FullSectionName).Get<KrSettingQueueModeOptions>()
-                                   ?? new KrSettingQueueModeOptions();
-
-            services.Configure<KrSettingQueueModeOptions>(configuration.GetSection(KrSettingQueueModeOptions.FullSectionName));
-            services.AddSingleton(queueModeOptions);
-
             // 平台层入队抽象：宿主实现（平台项目不引用任务队列/EF Core）
             services.AddSingleton<IPlatformTaskEnqueuer, PlatformTaskEnqueuer>();
 
@@ -36,7 +31,7 @@ namespace DahuaMachineDocking.WebApi.Modules
             return services;
         }
 
-        /// <summary>启动时准备任务库（首次运行自动建表；老库自动补新列）。</summary>
+        /// <summary>启动时准备任务库（首次运行自动建表；老库自动补新列）及平台专属存储。</summary>
         public static async Task<WebApplication> EnsureDahuaTaskStorageAsync(this WebApplication app)
         {
             using var scope = app.Services.CreateScope();
@@ -45,6 +40,11 @@ namespace DahuaMachineDocking.WebApi.Modules
             var options = scope.ServiceProvider.GetRequiredService<AcsTaskQueueOptions>();
 
             await repository.EnsureSchemaAsync();
+
+            foreach (var initializer in scope.ServiceProvider.GetServices<IPlatformStorageInitializer>())
+            {
+                await initializer.EnsureSchemaAsync();
+            }
 
             LogHelper.Info($"任务存储已就绪：{options.ResolveProvider()}");
 

@@ -35,21 +35,6 @@ namespace DahuaMachineDocking.Repository.Entities
     }
 
     /// <summary>
-    /// 任务回执状态（落库为字符串）。
-    /// </summary>
-    public static class PlatformReceiptState
-    {
-        /// <summary>待回执：任务结束后由回执任务聚合并回传。</summary>
-        public const string Pending = "Pending";
-
-        /// <summary>已回执（成功发给平台）。</summary>
-        public const string Sent = "Sent";
-
-        /// <summary>回执失败（重试次数用尽）。</summary>
-        public const string Failed = "Failed";
-    }
-
-    /// <summary>
     /// 设备消息任务状态
     /// </summary>
     public enum DeviceTaskStatus
@@ -153,38 +138,6 @@ namespace DahuaMachineDocking.Repository.Entities
         /// </summary>
         [JsonPropertyName("deviceSuccess")]
         public bool? DeviceSuccess { get; set; }
-
-        /// <summary>
-        /// 平台回执状态（队列模式）：null = 不参与回执；Pending = 待回执；Sent = 已回执；Failed = 回执失败。
-        /// </summary>
-        [JsonPropertyName("receiptState")]
-        public string? ReceiptState { get; set; }
-
-        /// <summary>
-        /// 回执批次：一轮平台同步 = 一个批次，同批次任务全部结束后统一聚合成一条平台报文。
-        /// </summary>
-        [JsonPropertyName("receiptBatchId")]
-        public string? ReceiptBatchId { get; set; }
-
-        /// <summary>
-        /// 回执通道（决定用哪个平台接口与报文），取值见 <see cref="PlatformSyncChannel"/>。
-        /// </summary>
-        [JsonPropertyName("receiptChannel")]
-        public string? ReceiptChannel { get; set; }
-
-        /// <summary>
-        /// 回执元数据（平台数据 ID / DataType / 源 ID 等，JSON 落库）。
-        /// </summary>
-        [JsonIgnore]
-        public string? ReceiptMetaJson { get; set; }
-
-        /// <summary>回执尝试次数。</summary>
-        [JsonPropertyName("receiptAttempts")]
-        public int ReceiptAttempts { get; set; }
-
-        /// <summary>下次允许回执的时间（回执失败后的退避）。</summary>
-        [JsonPropertyName("receiptNextAttemptAt")]
-        public DateTime? ReceiptNextAttemptAt { get; set; }
 
         /// <summary>
         /// 入队时间

@@ -53,12 +53,6 @@ namespace DahuaMachineDocking.Repository.Repositories
                     "ALTER TABLE DeviceTasks ADD Source nvarchar(64) NULL",
                     "ALTER TABLE DeviceTasks ADD Description nvarchar(512) NULL",
                     "ALTER TABLE DeviceTasks ADD DeviceSuccess bit NULL",
-                    "ALTER TABLE DeviceTasks ADD ReceiptState nvarchar(16) NULL",
-                    "ALTER TABLE DeviceTasks ADD ReceiptBatchId nvarchar(64) NULL",
-                    "ALTER TABLE DeviceTasks ADD ReceiptChannel nvarchar(32) NULL",
-                    "ALTER TABLE DeviceTasks ADD ReceiptMetaJson nvarchar(max) NULL",
-                    "ALTER TABLE DeviceTasks ADD ReceiptAttempts int NOT NULL DEFAULT 0",
-                    "ALTER TABLE DeviceTasks ADD ReceiptNextAttemptAt datetime2 NULL",
                 }
                 : isMySql
                     ? new[]
@@ -68,12 +62,6 @@ namespace DahuaMachineDocking.Repository.Repositories
                         "ALTER TABLE DeviceTasks ADD COLUMN Source VARCHAR(64) NULL",
                         "ALTER TABLE DeviceTasks ADD COLUMN Description VARCHAR(512) NULL",
                         "ALTER TABLE DeviceTasks ADD COLUMN DeviceSuccess TINYINT(1) NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptState VARCHAR(16) NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptBatchId VARCHAR(64) NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptChannel VARCHAR(32) NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptMetaJson LONGTEXT NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptAttempts INT NOT NULL DEFAULT 0",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptNextAttemptAt DATETIME(6) NULL",
                     }
                     : new[]
                     {
@@ -82,12 +70,6 @@ namespace DahuaMachineDocking.Repository.Repositories
                         "ALTER TABLE DeviceTasks ADD COLUMN Source TEXT NULL",
                         "ALTER TABLE DeviceTasks ADD COLUMN Description TEXT NULL",
                         "ALTER TABLE DeviceTasks ADD COLUMN DeviceSuccess INTEGER NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptState TEXT NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptBatchId TEXT NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptChannel TEXT NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptMetaJson TEXT NULL",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptAttempts INTEGER NOT NULL DEFAULT 0",
-                        "ALTER TABLE DeviceTasks ADD COLUMN ReceiptNextAttemptAt TEXT NULL",
                     };
 
             foreach (var sql in statements)
@@ -188,105 +170,6 @@ namespace DahuaMachineDocking.Repository.Repositories
             }, ct: ct);
 
         /// <inheritdoc />
-        public Task<List<DeviceTask>> QueryReceiptPendingAsync(int take, CancellationToken ct = default)
-        {
-            if (take <= 0)
-            {
-                take = 500;
-            }
-
-            DateTime now = DateTime.Now;
-
-            return WithContextAsync(async db =>
-                await db.DeviceTasks
-                    .AsNoTracking()
-                    .Where(t => t.ReceiptState == PlatformReceiptState.Pending &&
-                                (t.ReceiptNextAttemptAt == null || t.ReceiptNextAttemptAt <= now))
-                    .OrderBy(t => t.CreatedAt)
-                    .Take(take)
-                    .ToListAsync(ct), ct: ct);
-        }
-
-        /// <inheritdoc />
-        public Task<List<DeviceTask>> QueryReceiptByBatchAsync(string? batchId, CancellationToken ct = default)
-        {
-            if (string.IsNullOrWhiteSpace(batchId))
-            {
-                return Task.FromResult(new List<DeviceTask>());
-            }
-
-            return WithContextAsync(async db =>
-                await db.DeviceTasks
-                    .AsNoTracking()
-                    .Where(t => t.ReceiptBatchId == batchId)
-                    .OrderBy(t => t.CreatedAt)
-                    .ToListAsync(ct), ct: ct);
-        }
-
-        /// <inheritdoc />
-        public Task UpdateReceiptAsync(
-            IReadOnlyCollection<string> taskIds,
-            string state,
-            bool incrementAttempts = false,
-            DateTime? nextAttemptAt = null,
-            CancellationToken ct = default)
-        {
-            if (taskIds.Count == 0)
-            {
-                return Task.CompletedTask;
-            }
-
-            var ids = taskIds as ISet<string> ?? taskIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            return WithContextAsync(async db =>
-            {
-                var tasks = await db.DeviceTasks
-                    .Where(t => ids.Contains(t.TaskId))
-                    .ToListAsync(ct);
-
-                foreach (var task in tasks)
-                {
-                    task.ReceiptState = state;
-                    task.ReceiptNextAttemptAt = nextAttemptAt;
-
-                    if (incrementAttempts)
-                    {
-                        task.ReceiptAttempts++;
-                    }
-                }
-
-                await db.SaveChangesAsync(ct);
-                return 0;
-            }, ct: ct);
-        }
-
-        /// <inheritdoc />
-        public Task<int> ResetReceiptFailedAsync(int take = 500, CancellationToken ct = default)
-            => WithContextAsync(async db =>
-            {
-                var tasks = await db.DeviceTasks
-                    .Where(t => t.ReceiptState == PlatformReceiptState.Failed)
-                    .OrderBy(t => t.CreatedAt)
-                    .Take(Math.Max(take, 1))
-                    .ToListAsync(ct);
-
-                if (tasks.Count == 0)
-                {
-                    return 0;
-                }
-
-                foreach (var task in tasks)
-                {
-                    task.ReceiptState = PlatformReceiptState.Pending;
-                    task.ReceiptAttempts = 0;
-                    task.ReceiptNextAttemptAt = null;
-                }
-
-                await db.SaveChangesAsync(ct);
-                return tasks.Count;
-            }, ct: ct);
-
-        /// <inheritdoc />
         public Task<bool> TryResetForRetryAsync(string taskId, CancellationToken ct = default)
             => WithContextAsync(async db =>
             {
@@ -380,6 +263,24 @@ namespace DahuaMachineDocking.Repository.Repositories
         }
 
         /// <inheritdoc />
+        public Task<List<DeviceTask>> QueryByIdsAsync(
+            IReadOnlyCollection<string> taskIds, CancellationToken ct = default)
+        {
+            if (taskIds.Count == 0)
+            {
+                return Task.FromResult(new List<DeviceTask>());
+            }
+
+            var ids = taskIds as ISet<string> ?? taskIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            return WithContextAsync(async db =>
+                await db.DeviceTasks
+                    .AsNoTracking()
+                    .Where(t => ids.Contains(t.TaskId))
+                    .ToListAsync(ct), ct: ct);
+        }
+
+        /// <inheritdoc />
         public Task<TaskStatisticsModel> QueryStatisticsAsync(CancellationToken ct = default)
             => WithContextAsync(async db => new TaskStatisticsModel
             {
@@ -388,9 +289,7 @@ namespace DahuaMachineDocking.Repository.Repositories
                 Running = await db.DeviceTasks.CountAsync(t => t.Status == DeviceTaskStatus.Running, ct),
                 Succeeded = await db.DeviceTasks.CountAsync(t => t.Status == DeviceTaskStatus.Succeeded, ct),
                 Failed = await db.DeviceTasks.CountAsync(t => t.Status == DeviceTaskStatus.Failed, ct),
-                Canceled = await db.DeviceTasks.CountAsync(t => t.Status == DeviceTaskStatus.Canceled, ct),
-                ReceiptPending = await db.DeviceTasks.CountAsync(t => t.ReceiptState == PlatformReceiptState.Pending, ct),
-                ReceiptFailed = await db.DeviceTasks.CountAsync(t => t.ReceiptState == PlatformReceiptState.Failed, ct)
+                Canceled = await db.DeviceTasks.CountAsync(t => t.Status == DeviceTaskStatus.Canceled, ct)
             }, ct: ct);
 
         /// <inheritdoc />
@@ -423,8 +322,7 @@ namespace DahuaMachineDocking.Repository.Repositories
                     var expired = await db.DeviceTasks
                         .Where(t => FinishedStatuses.Contains(t.Status) &&
                                     t.FinishedAt != null &&
-                                    t.FinishedAt < threshold &&
-                                    (t.ReceiptState == null || t.ReceiptState != PlatformReceiptState.Pending))
+                                    t.FinishedAt < threshold)
                         .Take(2000)
                         .ToListAsync(ct);
 
@@ -446,8 +344,7 @@ namespace DahuaMachineDocking.Repository.Repositories
 
                 int removeCount = total - limit;
                 var stale = await db.DeviceTasks
-                    .Where(t => FinishedStatuses.Contains(t.Status) &&
-                                (t.ReceiptState == null || t.ReceiptState != PlatformReceiptState.Pending))
+                    .Where(t => FinishedStatuses.Contains(t.Status))
                     .OrderBy(t => t.CreatedAt)
                     .Take(removeCount)
                     .ToListAsync(ct);

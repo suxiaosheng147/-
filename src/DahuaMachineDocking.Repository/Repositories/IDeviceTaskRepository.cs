@@ -37,23 +37,6 @@ namespace DahuaMachineDocking.Repository.Repositories
         /// <summary>按任务标识更新任务（加载 → 修改 → 保存）。</summary>
         Task UpdateAsync(string taskId, Action<DeviceTask> mutate, CancellationToken ct = default);
 
-        /// <summary>取待回执的任务（队列模式）：已到重试时间、按入队时间升序。</summary>
-        Task<List<DeviceTask>> QueryReceiptPendingAsync(int take, CancellationToken ct = default);
-
-        /// <summary>取指定回执批次的全部任务。</summary>
-        Task<List<DeviceTask>> QueryReceiptByBatchAsync(string? batchId, CancellationToken ct = default);
-
-        /// <summary>批量更新回执状态。</summary>
-        Task UpdateReceiptAsync(
-            IReadOnlyCollection<string> taskIds,
-            string state,
-            bool incrementAttempts = false,
-            DateTime? nextAttemptAt = null,
-            CancellationToken ct = default);
-
-        /// <summary>把回执失败的任务重置为待回执（人工重发），返回重置条数。</summary>
-        Task<int> ResetReceiptFailedAsync(int take = 500, CancellationToken ct = default);
-
         /// <summary>
         /// 修改失败 / 已取消任务为 Pending 准备重新排队；返回是否能重新执行。
         /// </summary>
@@ -75,10 +58,13 @@ namespace DahuaMachineDocking.Repository.Repositories
         /// <summary>任务统计（不含 MaxRetained，由调用方填充配置值）。</summary>
         Task<TaskStatisticsModel> QueryStatisticsAsync(CancellationToken ct = default);
 
+        /// <summary>按任务标识批量查询（跨库回执聚合用）。</summary>
+        Task<List<DeviceTask>> QueryByIdsAsync(IReadOnlyCollection<string> taskIds, CancellationToken ct = default);
+
         /// <summary>应用重启时取未执行完（Pending / Running）的任务并把 Running 重置为 Pending。</summary>
         Task<List<DeviceTask>> ResetUnfinishedAsync(CancellationToken ct = default);
 
-        /// <summary>清理已结束任务：先按保留天数，再按条数上限兜底（待回执任务不参与清理）。</summary>
+        /// <summary>清理已结束任务：先按保留天数，再按条数上限兜底。</summary>
         Task TrimAsync(
             int completedRetentionDays,
             int maxRetained,

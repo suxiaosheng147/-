@@ -7,6 +7,28 @@ namespace DahuaMachineDocking.Sdk.Distribute
 {
     internal class SetPersonInfo
     {
+        /// <summary>设备 <c>nTimeSectionNo</c> 数组容量。</summary>
+        private const int MaxTimeSectionNo = 32;
+
+        /// <summary>
+        /// 取本次要写入的开门时段索引：优先 <see cref="PersonData.NTimeSectionNo"/>，
+        /// 为空时回退为单元素 <see cref="PersonData.Door"/>，保持原有单门行为不变。
+        /// </summary>
+        private static (int[] Nos, int Count) ResolveTimeSectionNos(PersonData card)
+        {
+            var sections = card.NTimeSectionNo is { Count: > 0 }
+                ? card.NTimeSectionNo
+                : [card.Door];
+
+            var count = Math.Min(sections.Count, MaxTimeSectionNo);
+            var result = new int[MaxTimeSectionNo];
+            for (int i = 0; i < count; i++)
+            {
+                result[i] = sections[i];
+            }
+            return (result, count);
+        }
+
         /// <summary>
         /// 添加
         /// </summary>
@@ -29,9 +51,9 @@ namespace DahuaMachineDocking.Sdk.Distribute
 
                 m_UserInfo.szUserID = szUserID;
 
-                m_UserInfo.nTimeSectionNum = 1;
-                m_UserInfo.nTimeSectionNo = new int[32];
-                m_UserInfo.nTimeSectionNo[0] = card.Door;
+                var (timeSectionNos, timeSectionNum) = ResolveTimeSectionNos(card);
+                m_UserInfo.nTimeSectionNum = timeSectionNum;
+                m_UserInfo.nTimeSectionNo = timeSectionNos;
 
                 if (card.HolidayGroupCode != null && card.HolidayGroupCode.Count != 0)
                 {
@@ -310,9 +332,9 @@ namespace DahuaMachineDocking.Sdk.Distribute
 
                 m_UserInfo.szUserID = szUserID;
 
-                m_UserInfo.nTimeSectionNum = 1;
-                m_UserInfo.nTimeSectionNo = new int[32];
-                m_UserInfo.nTimeSectionNo[0] = card.Door;
+                var (timeSectionNos, timeSectionNum) = ResolveTimeSectionNos(card);
+                m_UserInfo.nTimeSectionNum = timeSectionNum;
+                m_UserInfo.nTimeSectionNo = timeSectionNos;
 
 
                 m_UserInfo.emUserType = EM_USER_TYPE.NORMAL;

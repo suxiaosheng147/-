@@ -4,29 +4,32 @@ using DahuaMachineDocking.Sdk.DeviceOps;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
-namespace DahuaMachineDocking.Platform.KrSetting.Jobs
+namespace DahuaMachineDocking.Platform.Jobs
 {
     /// <summary>
-    /// KrSetting：设备信息同步定时任务。
-    /// 按 <c>Platform:KrSetting:Crontab:SyncDevices</c> 周期遍历在线设备，
+    /// 设备信息同步定时任务（平台无关）。
+    /// 按 <c>Platform:{Provider}:Crontab:SyncDevices</c> 周期遍历在线设备，
     /// 交由统一平台编排执行一轮同步。
     /// </summary>
-    public sealed class KrDeviceSyncJob : CronBackgroundService
+    public sealed class PlatformDeviceSyncJob : CronBackgroundService, IPlatformDeviceSyncJob
     {
         private readonly DeviceManager _devices;
         private readonly PlatformSyncOrchestrator _orchestrator;
-        private readonly ILogger<KrDeviceSyncJob> _logger;
 
-        public KrDeviceSyncJob(
+        public PlatformDeviceSyncJob(
             DeviceManager devices,
             PlatformSyncOrchestrator orchestrator,
+            IPlatformIntegration platform,
             IConfiguration configuration,
-            ILogger<KrDeviceSyncJob> logger)
-            : base(configuration, logger, KrSettingCrontabKeys.SyncDevices, "KrSetting 设备信息同步")
+            ILogger<PlatformDeviceSyncJob> logger)
+            : base(
+                configuration,
+                logger,
+                PlatformCronKeys.For(platform.ProviderId, PlatformCronKeys.SyncDevices),
+                $"{platform.ProviderId} 设备信息同步")
         {
             _devices = devices;
             _orchestrator = orchestrator;
-            _logger = logger;
         }
 
         protected override async Task ExecuteOnceAsync(CancellationToken cancellationToken)
@@ -34,7 +37,7 @@ namespace DahuaMachineDocking.Platform.KrSetting.Jobs
             var online = _devices.Snapshot();
             if (online.Count == 0)
             {
-                _logger.LogDebug("当前无在线设备，跳过同步");
+                LogHelper.Info("当前无在线设备，跳过同步");
                 return;
             }
 
@@ -61,7 +64,7 @@ namespace DahuaMachineDocking.Platform.KrSetting.Jobs
             }
         }
 
-        /// <summary>同步单台设备（供手动触发入口复用）。</summary>
+        /// <inheritdoc />
         public async Task SyncDeviceAsync(DeviceConnection machine, CancellationToken cancellationToken = default)
         {
             if (machine == null)
