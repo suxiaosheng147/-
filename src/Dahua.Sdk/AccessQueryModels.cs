@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace DahuaMachineDocking.Sdk
 {
     /// <summary>
-    /// 查询单个人员/人脸（设备标识 + 人员类型 + 人员ID）
+    /// 查询单个人员/人脸（设备标识 + 设备用户 ID）
     /// </summary>
     public class QueryPersonRequest : DeviceScopedRequest
     {
@@ -53,14 +53,8 @@ namespace DahuaMachineDocking.Sdk
         /// <summary>设备标识</summary>
         public string DeviceSn { get; set; } = string.Empty;
 
-        /// <summary>设备侧完整用户ID（形如 10123-SN001）</summary>
+        /// <summary>设备侧完整用户ID</summary>
         public string UserId { get; set; } = string.Empty;
-
-        /// <summary>平台人员类型（01/02/03）</summary>
-        public string PersonType { get; set; } = string.Empty;
-
-        /// <summary>平台人员ID</summary>
-        public int PersonId { get; set; }
 
         /// <summary>设备上是否存在该人员</summary>
         public bool Exists { get; set; }
@@ -178,24 +172,18 @@ namespace DahuaMachineDocking.Sdk
     }
 
     /// <summary>
-    /// 设备上的人脸照片：按工号（PersonId）查询后取回的照片字节
+    /// 设备上的人脸照片：按设备用户 ID 查询后取回的照片字节
     /// </summary>
     public class FacePhotoModel
     {
         /// <summary>设备标识</summary>
         public string DeviceSn { get; set; } = string.Empty;
 
-        /// <summary>设备侧完整用户ID（形如 10123-SN001）</summary>
+        /// <summary>设备侧完整用户ID</summary>
         public string UserId { get; set; } = string.Empty;
 
         /// <summary>设备上是否存在该人员的人脸照片</summary>
         public bool Exists { get; set; }
-
-        /// <summary>平台人员 ID（工号）</summary>
-        public int PersonId { get; set; }
-
-        /// <summary>平台人员类型（01/02/03）</summary>
-        public string PersonType { get; set; } = string.Empty;
 
         /// <summary>照片字节数</summary>
         public int Size { get; set; }

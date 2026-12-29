@@ -35,7 +35,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.FaceIssue, request.DeviceSn, request, cancellationToken);
             return Accepted(task, "人脸下发任务已受理");
@@ -48,7 +47,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
             EnsureBatchSize(request.Items.Count, _deviceOpsOptions.MaxBatchSize);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.FaceBatch, request.DeviceSn, request, cancellationToken);
@@ -62,7 +60,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.FaceDelete, request.DeviceSn, request, cancellationToken);
             return Accepted(task, "人脸删除任务已受理");
@@ -73,10 +70,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
         public async Task<ApiResponse<FaceInfoModel>> Get([FromBody] QueryPersonRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
-            var prefix = ResolvePrefix(request.PersonType);
-
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
-            var result = await _operations.QueryFaceAsync(machine, szUserId, cancellationToken);
+            var result = await _operations.QueryFaceAsync(machine, request.UserId, cancellationToken);
 
             if (!result.Success)
             {
@@ -91,7 +85,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
         }
 
         /// <summary>
-        /// 按工号（PersonId）从设备上取回该人员的人脸照片，同步返回 JPEG 图片。
+        /// 按设备用户 ID（UserId）从设备上取回该人员的人脸照片，同步返回 JPEG 图片。
         /// 成功时返回 image/jpeg；设备上无该人员人脸返回 404，参数/设备解析失败返回 400（均为 JSON）。
         /// </summary>
         [HttpPost("download")]
@@ -101,10 +95,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
         public async Task<IActionResult> Download([FromBody] QueryPersonRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
-            var prefix = ResolvePrefix(request.PersonType);
-
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
-            var result = await _operations.QueryFacePhotoAsync(machine, szUserId, request.PersonType, request.PersonId, cancellationToken);
+            var result = await _operations.QueryFacePhotoAsync(machine, request.UserId, cancellationToken);
 
             if (!result.Success)
             {
@@ -115,12 +106,12 @@ namespace DahuaMachineDocking.WebApi.Controllers
 
             if (photo.Exists && photo.Photo.Length > 0)
             {
-                return File(photo.Photo, "image/jpeg", $"{szUserId}.jpg");
+                return File(photo.Photo, "image/jpeg", $"{request.UserId}.jpg");
             }
 
             var message = photo.Exists
                 ? "设备回传的人脸照片为空"
-                : $"设备上不存在工号 {request.PersonId} 的人脸照片";
+                : $"设备上不存在用户 {request.UserId} 的人脸照片";
 
             throw new DahuaApiException(
                 string.IsNullOrWhiteSpace(photo.Error) ? message : $"{message}（{photo.Error}）",

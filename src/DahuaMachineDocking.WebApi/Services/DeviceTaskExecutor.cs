@@ -223,14 +223,9 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<SetPersonPermissionRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
 
             var permission = new PersonPermission
             {
-                DeviceUserId = szUserId,
-                UserType = prefix,
-                PersonId = request.PersonId,
                 Name = request.PersonName,
                 Doors = request.Doors ?? new List<int>(),
                 TimeSections = request.TimeSections ?? new List<int>(),
@@ -240,13 +235,13 @@ namespace DahuaMachineDocking.WebApi.Services
                 ValidEndTime = request.ValidEndTime,
             };
 
-            var result = await _operations.SetPersonPermissionAsync(machine, szUserId, permission, cancellationToken);
+            var result = await _operations.SetPersonPermissionAsync(machine, request.UserId, permission, cancellationToken);
 
             return result.Success
                 ? ExecutionResult.Ok("人员门权限修改成功", new TaskResultData
                 {
                     DeviceSn = machine.MachineSN,
-                    PersonId = request.PersonId,
+                    UserId = request.UserId,
                     Doors = request.Doors
                 })
                 : ExecutionResult.Fail($"人员门权限修改失败：{result.Message}", retryable: result.Retryable);
@@ -256,20 +251,17 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<IssuePersonRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
 
             // 仅下发人员基本信息：卡走 /api/access-control/cards/issue，人脸走 /api/access-control/faces/issue
             var person = PersonDataMapper.FromIssueRequest(request);
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
 
-            var result = await _operations.IssuePersonAsync(machine, szUserId, person, cancellationToken);
+            var result = await _operations.IssuePersonAsync(machine, request.UserId, person, cancellationToken);
 
             return result.Success
                 ? ExecutionResult.Ok("人员下发成功", new TaskResultData
                 {
                     DeviceSn = machine.MachineSN,
-                    PersonId = request.PersonId,
-                    UserId = szUserId,
+                    UserId = request.UserId,
                     Errors = result.Data
                 })
                 : ExecutionResult.Fail($"人员下发失败：{result.Message}", result.Data, result.Retryable);
@@ -279,19 +271,16 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<DeletePersonRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
 
             var person = PersonDataMapper.FromDeleteRequest(request);
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
 
-            var result = await _operations.DeletePersonAsync(machine, szUserId, person, cancellationToken);
+            var result = await _operations.DeletePersonAsync(machine, request.UserId, person, cancellationToken);
 
             return result.Success
                 ? ExecutionResult.Ok("人员删除成功", new TaskResultData
                 {
                     DeviceSn = machine.MachineSN,
-                    PersonId = request.PersonId,
-                    UserId = $"{prefix}{request.PersonId}-{machine.MachineSN}"
+                    UserId = request.UserId
                 })
                 : ExecutionResult.Fail($"人员删除失败：{result.Message}", result.Data, result.Retryable);
         }
@@ -300,17 +289,15 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<IssueCardRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
 
-            var result = await _operations.IssueCardAsync(machine, request.CardId, szUserId, cancellationToken);
+            var result = await _operations.IssueCardAsync(machine, request.CardId, request.UserId, cancellationToken);
 
             return result.Success
                 ? ExecutionResult.Ok("卡下发成功", new TaskResultData
                 {
                     DeviceSn = machine.MachineSN,
                     CardId = request.CardId,
-                    UserId = szUserId
+                    UserId = request.UserId
                 })
                 : ExecutionResult.Fail($"卡下发失败：{result.Message}", retryable: result.Retryable);
         }
@@ -335,17 +322,14 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<IssueFaceRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
 
-            var result = await _operations.IssueFaceAsync(machine, szUserId, request.PhotoUrl, cancellationToken);
+            var result = await _operations.IssueFaceAsync(machine, request.UserId, request.PhotoUrl, cancellationToken);
 
             return result.Success
                 ? ExecutionResult.Ok("人脸下发成功", new TaskResultData
                 {
                     DeviceSn = machine.MachineSN,
-                    PersonId = request.PersonId,
-                    UserId = szUserId
+                    UserId = request.UserId
                 })
                 : ExecutionResult.Fail($"人脸下发失败：{result.Message}", retryable: result.Retryable);
         }
@@ -354,17 +338,14 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<DeleteFaceRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
 
-            var result = await _operations.DeleteFaceAsync(machine, szUserId, cancellationToken);
+            var result = await _operations.DeleteFaceAsync(machine, request.UserId, cancellationToken);
 
             return result.Success
                 ? ExecutionResult.Ok("人脸删除成功", new TaskResultData
                 {
                     DeviceSn = machine.MachineSN,
-                    PersonId = request.PersonId,
-                    UserId = szUserId
+                    UserId = request.UserId
                 })
                 : ExecutionResult.Fail($"人脸删除失败：{result.Message}", retryable: result.Retryable);
         }
@@ -447,7 +428,6 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<PersonBatchIssueRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
 
             var details = new List<BatchItemResult>(request.Items.Count);
             var succeeded = 0;
@@ -457,8 +437,7 @@ namespace DahuaMachineDocking.WebApi.Services
                 var single = new IssuePersonRequest
                 {
                     DeviceSn = machine.MachineSN,
-                    PersonType = request.PersonType,
-                    PersonId = item.PersonId,
+                    UserId = item.UserId,
                     PersonName = item.PersonName,
                     Sex = item.Sex,
                     Door = item.Door,
@@ -467,16 +446,15 @@ namespace DahuaMachineDocking.WebApi.Services
                     ClassId = item.ClassId,
                 };
 
-                string szUserId = $"{prefix}{item.PersonId}-{machine.MachineSN}";
                 var result = await _operations.IssuePersonAsync(
-                    machine, szUserId, PersonDataMapper.FromIssueRequest(single), cancellationToken);
+                    machine, item.UserId, PersonDataMapper.FromIssueRequest(single), cancellationToken);
 
                 if (result.Success)
                 {
                     succeeded++;
                 }
 
-                details.Add(ToItemResult(item.PersonId.ToString(), result.Success, result.Message, result.Code));
+                details.Add(ToItemResult(item.UserId, result.Success, result.Message, result.Code));
             }
 
             return BatchResult(machine, details, succeeded);
@@ -487,16 +465,13 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<CardBatchIssueRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
 
             var details = new List<BatchItemResult>(request.Items.Count);
             var succeeded = 0;
 
             foreach (var item in request.Items)
             {
-                string szUserId = $"{prefix}{item.PersonId}-{machine.MachineSN}";
-
-                var result = await _operations.IssueCardAsync(machine, item.CardId, szUserId, cancellationToken);
+                var result = await _operations.IssueCardAsync(machine, item.CardId, item.UserId, cancellationToken);
 
                 if (result.Success)
                 {
@@ -514,23 +489,20 @@ namespace DahuaMachineDocking.WebApi.Services
             DeviceConnection machine, DeviceTask task, CancellationToken cancellationToken)
         {
             var request = Deserialize<FaceBatchIssueRequest>(task);
-            string prefix = PersonTypes.ToDevicePrefix(request.PersonType);
 
             var details = new List<BatchItemResult>(request.Items.Count);
             var succeeded = 0;
 
             foreach (var item in request.Items)
             {
-                string szUserId = $"{prefix}{item.PersonId}-{machine.MachineSN}";
-
-                var result = await _operations.IssueFaceAsync(machine, szUserId, item.PhotoUrl, cancellationToken);
+                var result = await _operations.IssueFaceAsync(machine, item.UserId, item.PhotoUrl, cancellationToken);
 
                 if (result.Success)
                 {
                     succeeded++;
                 }
 
-                details.Add(ToItemResult(item.PersonId.ToString(), result.Success, result.Message, result.Code));
+                details.Add(ToItemResult(item.UserId, result.Success, result.Message, result.Code));
             }
 
             return BatchResult(machine, details, succeeded);

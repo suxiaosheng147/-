@@ -101,10 +101,7 @@ namespace DahuaMachineDocking.WebApi.Dtos
         /// <summary>设备标识（设备 SN / 平台机器编号）</summary>
         public string? DeviceSn { get; set; }
 
-        /// <summary>平台人员ID</summary>
-        public int? PersonId { get; set; }
-
-        /// <summary>设备侧用户ID（形如 10123-SN001）</summary>
+        /// <summary>设备侧用户ID</summary>
         public string? UserId { get; set; }
 
         /// <summary>卡号（十进制）</summary>

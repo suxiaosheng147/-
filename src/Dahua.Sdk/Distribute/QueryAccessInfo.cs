@@ -17,15 +17,13 @@ namespace DahuaMachineDocking.Sdk.Distribute
         /// <summary>
         /// 查询设备上的单个人员。
         /// </summary>
-        public static PersonInfoModel QueryPerson(IntPtr loginID, string szUserId, string deviceSn, string personType, int personId)
+        public static PersonInfoModel QueryPerson(IntPtr loginID, string szUserId, string deviceSn)
         {
             SdkGuard.ThrowIfInvalid(loginID, "QueryAccessInfo");
             var model = new PersonInfoModel
             {
                 DeviceSn = deviceSn,
-                UserId = szUserId,
-                PersonType = personType,
-                PersonId = personId
+                UserId = szUserId
             };
 
             try
@@ -385,14 +383,10 @@ namespace DahuaMachineDocking.Sdk.Distribute
         /// <summary>NET_ACCESS_USER_INFO → PersonInfoModel（字段口径与 <see cref="QueryPerson"/> 保持一致）。</summary>
         private static PersonInfoModel ToPersonInfoModel(NET_ACCESS_USER_INFO info, string deviceSn)
         {
-            (string personType, int personId) = ParseUserId(info.szUserID);
-
             var model = new PersonInfoModel
             {
                 DeviceSn = deviceSn,
                 UserId = info.szUserID ?? string.Empty,
-                PersonType = personType,
-                PersonId = personId,
                 Exists = true,
                 Name = info.szName ?? string.Empty,
                 UserType = info.emUserType.ToString(),
@@ -674,15 +668,13 @@ namespace DahuaMachineDocking.Sdk.Distribute
         /// 查询设备上该人员的人脸照片并取回照片字节（取第一张）。
         /// 与 QueryFace 走同一次 GET（EM_NET_ACCESS_CTL_FACE_SERVICE.GET），区别是把 pFacePhoto 的内容读出来。
         /// </summary>
-        public static FacePhotoModel QueryFacePhoto(IntPtr loginID, string szUserId, string deviceSn, string personType, int personId)
+        public static FacePhotoModel QueryFacePhoto(IntPtr loginID, string szUserId, string deviceSn)
         {
             SdkGuard.ThrowIfInvalid(loginID, "QueryAccessInfo");
             var model = new FacePhotoModel
             {
                 DeviceSn = deviceSn,
-                UserId = szUserId,
-                PersonType = personType,
-                PersonId = personId
+                UserId = szUserId
             };
 
             const int photoBufferSize = 100 * 1024;

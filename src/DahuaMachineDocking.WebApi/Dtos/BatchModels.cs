@@ -3,16 +3,12 @@ using DahuaMachineDocking.Sdk;
 
 namespace DahuaMachineDocking.WebApi.Dtos
 {
-    /// <summary>人员批量下发请求（外层带设备与人员类型，明细里不再重复）。</summary>
+    /// <summary>人员批量下发请求（外层带设备标识，明细里不再重复）。</summary>
     public class PersonBatchIssueRequest
     {
         /// <summary>设备标识（必填）。</summary>
         [Required(AllowEmptyStrings = false, ErrorMessage = "设备标识 DeviceSn 必填")]
         public string DeviceSn { get; set; } = string.Empty;
-
-        /// <summary>人员类型：01=学生/幼儿，02=家长，03=职工。</summary>
-        [Required(AllowEmptyStrings = false, ErrorMessage = "人员类型 PersonType 必填")]
-        public string PersonType { get; set; } = string.Empty;
 
         /// <summary>批量明细（1 ~ MaxBatchSize 条）。</summary>
         [Required]
@@ -23,9 +19,9 @@ namespace DahuaMachineDocking.WebApi.Dtos
     /// <summary>人员批量明细项。</summary>
     public class PersonBatchItem : IValidatableObject
     {
-        /// <summary>平台人员 ID。</summary>
-        [Range(1, int.MaxValue, ErrorMessage = "平台人员 ID PersonId 必须大于 0")]
-        public int PersonId { get; set; }
+        /// <summary>设备侧用户 ID（由调用方自行拼装）。</summary>
+        [Required(AllowEmptyStrings = false, ErrorMessage = "设备用户 ID UserId 必填")]
+        public string UserId { get; set; } = string.Empty;
 
         /// <summary>人员姓名。</summary>
         public string PersonName { get; set; } = string.Empty;
@@ -65,10 +61,6 @@ namespace DahuaMachineDocking.WebApi.Dtos
         [Required(AllowEmptyStrings = false, ErrorMessage = "设备标识 DeviceSn 必填")]
         public string DeviceSn { get; set; } = string.Empty;
 
-        /// <summary>人员类型：01/02/03。</summary>
-        [Required(AllowEmptyStrings = false, ErrorMessage = "人员类型 PersonType 必填")]
-        public string PersonType { get; set; } = string.Empty;
-
         /// <summary>批量明细（1 ~ MaxBatchSize 条）。</summary>
         [Required]
         [MinLength(1, ErrorMessage = "批量明细 Items 至少 1 条")]
@@ -78,9 +70,9 @@ namespace DahuaMachineDocking.WebApi.Dtos
     /// <summary>卡批量明细项。</summary>
     public class CardBatchItem
     {
-        /// <summary>平台人员 ID。</summary>
-        [Range(1, int.MaxValue, ErrorMessage = "平台人员 ID PersonId 必须大于 0")]
-        public int PersonId { get; set; }
+        /// <summary>设备侧用户 ID（由调用方自行拼装）。</summary>
+        [Required(AllowEmptyStrings = false, ErrorMessage = "设备用户 ID UserId 必填")]
+        public string UserId { get; set; } = string.Empty;
 
         /// <summary>卡号。</summary>
         [Required(AllowEmptyStrings = false, ErrorMessage = "卡号 CardId 必填")]
@@ -94,10 +86,6 @@ namespace DahuaMachineDocking.WebApi.Dtos
         [Required(AllowEmptyStrings = false, ErrorMessage = "设备标识 DeviceSn 必填")]
         public string DeviceSn { get; set; } = string.Empty;
 
-        /// <summary>人员类型：01/02/03。</summary>
-        [Required(AllowEmptyStrings = false, ErrorMessage = "人员类型 PersonType 必填")]
-        public string PersonType { get; set; } = string.Empty;
-
         /// <summary>批量明细（1 ~ MaxBatchSize 条）。</summary>
         [Required]
         [MinLength(1, ErrorMessage = "批量明细 Items 至少 1 条")]
@@ -107,9 +95,9 @@ namespace DahuaMachineDocking.WebApi.Dtos
     /// <summary>人脸批量明细项。</summary>
     public class FaceBatchItem
     {
-        /// <summary>平台人员 ID。</summary>
-        [Range(1, int.MaxValue, ErrorMessage = "平台人员 ID PersonId 必须大于 0")]
-        public int PersonId { get; set; }
+        /// <summary>设备侧用户 ID（由调用方自行拼装）。</summary>
+        [Required(AllowEmptyStrings = false, ErrorMessage = "设备用户 ID UserId 必填")]
+        public string UserId { get; set; } = string.Empty;
 
         /// <summary>人脸照片地址（外网可访问）。</summary>
         [Required(AllowEmptyStrings = false, ErrorMessage = "照片地址 PhotoUrl 必填")]

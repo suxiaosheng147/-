@@ -147,8 +147,7 @@ namespace DahuaMachineDocking.Sdk.DeviceOps
                         // 姓名回填：未传 Name 时先读设备上现有姓名，避免 INSERT 覆盖丢姓名
                         if (string.IsNullOrWhiteSpace(permission.Name))
                         {
-                            var existing = QueryAccessInfo.QueryPerson(
-                                loginId, szUserId, machine.MachineSN, permission.UserType, permission.PersonId);
+                            var existing = QueryAccessInfo.QueryPerson(loginId, szUserId, machine.MachineSN);
                             if (existing.Exists)
                             {
                                 permission.Name = existing.Name;
@@ -659,14 +658,14 @@ namespace DahuaMachineDocking.Sdk.DeviceOps
 
         /// <inheritdoc />
         public async Task<DeviceResult<PersonInfoModel>> QueryPersonAsync(
-            DeviceConnection machine, string szUserId, string personType, int personId, CancellationToken ct = default)
+            DeviceConnection machine, string szUserId, CancellationToken ct = default)
         {
             const string operation = "QueryAccessInfo.QueryPerson";
 
             var result = await _sessions.Get(machine.MachineSN).ExecuteAsync(
                 operation,
                 _options.QueryTimeoutMs,
-                loginId => QueryAccessInfo.QueryPerson(loginId, szUserId, machine.MachineSN, personType, personId),
+                loginId => QueryAccessInfo.QueryPerson(loginId, szUserId, machine.MachineSN),
                 ct);
 
             if (!result.Success)
@@ -771,14 +770,14 @@ namespace DahuaMachineDocking.Sdk.DeviceOps
 
         /// <inheritdoc />
         public async Task<DeviceResult<FacePhotoModel>> QueryFacePhotoAsync(
-            DeviceConnection machine, string szUserId, string personType, int personId, CancellationToken ct = default)
+            DeviceConnection machine, string szUserId, CancellationToken ct = default)
         {
             const string operation = "QueryAccessInfo.QueryFacePhoto";
 
             var result = await _sessions.Get(machine.MachineSN).ExecuteAsync(
                 operation,
                 _options.DownloadTimeoutMs,
-                loginId => QueryAccessInfo.QueryFacePhoto(loginId, szUserId, machine.MachineSN, personType, personId),
+                loginId => QueryAccessInfo.QueryFacePhoto(loginId, szUserId, machine.MachineSN),
                 ct);
 
             if (!result.Success)

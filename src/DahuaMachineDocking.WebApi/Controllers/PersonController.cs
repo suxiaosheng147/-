@@ -43,7 +43,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.PersonIssue, request.DeviceSn, request, cancellationToken);
             return Accepted(task, "人员下发任务已受理");
@@ -56,7 +55,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.PersonDelete, request.DeviceSn, request, cancellationToken);
             return Accepted(task, "人员删除任务已受理");
@@ -67,10 +65,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
         public async Task<ApiResponse<PersonInfoModel>> Get([FromBody] QueryPersonRequest request, CancellationToken cancellationToken)
         {
             var machine = ResolveDevice(request.DeviceSn);
-            var prefix = ResolvePrefix(request.PersonType);
-
-            string szUserId = $"{prefix}{request.PersonId}-{machine.MachineSN}";
-            var result = await _operations.QueryPersonAsync(machine, szUserId, request.PersonType, request.PersonId, cancellationToken);
+            var result = await _operations.QueryPersonAsync(machine, request.UserId, cancellationToken);
 
             if (!result.Success)
             {
@@ -129,7 +124,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
             EnsureBatchSize(request.Items.Count, _deviceOpsOptions.MaxBatchSize);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.PersonBatch, request.DeviceSn, request, cancellationToken);
@@ -145,7 +139,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.PersonPermission, request.DeviceSn, request, cancellationToken);
             return Accepted(task, "修改人员门权限任务已受理");

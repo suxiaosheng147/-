@@ -114,7 +114,7 @@ namespace DahuaMachineDocking.Sdk.DeviceOps
 
         /// <summary>查询单个人员详情。</summary>
         Task<DeviceResult<PersonInfoModel>> QueryPersonAsync(
-            DeviceConnection machine, string szUserId, string personType, int personId, CancellationToken ct = default);
+            DeviceConnection machine, string szUserId, CancellationToken ct = default);
 
         /// <summary>查询人员列表（分页）。</summary>
         Task<DeviceResult<PersonListResult>> QueryPersonPageAsync(
@@ -134,7 +134,7 @@ namespace DahuaMachineDocking.Sdk.DeviceOps
 
         /// <summary>下载人脸照片。</summary>
         Task<DeviceResult<FacePhotoModel>> QueryFacePhotoAsync(
-            DeviceConnection machine, string szUserId, string personType, int personId, CancellationToken ct = default);
+            DeviceConnection machine, string szUserId, CancellationToken ct = default);
 
         /// <summary>查询门禁考勤记录（Events 口径，含抓拍图落盘）。</summary>
         Task<DeviceResult<List<Events>>> QueryDoorRecordsAsync(

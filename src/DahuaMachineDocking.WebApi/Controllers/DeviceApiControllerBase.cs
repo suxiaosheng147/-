@@ -46,19 +46,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             return machine;
         }
 
-        /// <summary>校验人员类型并转成设备侧前缀；失败抛 400。</summary>
-        protected static string ResolvePrefix(string? personType)
-        {
-            try
-            {
-                return PersonTypes.ToDevicePrefix(personType);
-            }
-            catch (ArgumentException ex)
-            {
-                throw new DahuaApiException(ex.Message, StatusCodes.Status400BadRequest);
-            }
-        }
-
         /// <summary>构造任务受理凭据。</summary>
         protected static EnqueueTaskResult Receipt(DeviceTask task) => new()
         {

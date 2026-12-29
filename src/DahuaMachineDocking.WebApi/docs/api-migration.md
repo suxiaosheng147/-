@@ -85,7 +85,7 @@
 
 以下字段名、类型、取值范围、含义与旧版本完全一致，**不需要修改请求体**：
 
-- 公共：`deviceSn`、`personType`（01/02/03）、`personId`
+- 公共：`deviceSn`、`userId`（设备侧用户 ID，替代原 `personType` + `personId`，由调用方自行拼装）
 - 人员：`personName`、`sex`、`door`、`code`、`classId`
 - 卡：`cardId`
 - 人脸：`photoUrl`
@@ -100,7 +100,7 @@ POST /api/access-control/persons/issue
 Authorization: Bearer <accessToken>
 Content-Type: application/json
 
-{ "deviceSn": "188", "personType": "01", "personId": 10001, "personName": "张三", "door": 1 }
+{ "deviceSn": "188", "userId": "1010001-188", "personName": "张三", "door": 1 }
 ```
 
 ```json

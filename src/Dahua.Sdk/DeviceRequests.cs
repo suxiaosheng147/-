@@ -34,7 +34,7 @@ namespace DahuaMachineDocking.Sdk
     }
 
     /// <summary>
-    /// 人员类型（平台口径 ↔ 设备下发前缀）
+    /// 人员类型（平台口径）
     /// </summary>
     public static class PersonTypes
     {
@@ -46,17 +46,6 @@ namespace DahuaMachineDocking.Sdk
 
         /// <summary>职工</summary>
         public const string Staff = "03";
-
-        /// <summary>
-        /// 平台人员类型（01/02/03）转换为设备侧用户 ID 前缀（10/20/30）。
-        /// </summary>
-        public static string ToDevicePrefix(string? personType) => personType?.Trim() switch
-        {
-            "01" => "10",
-            "02" => "20",
-            "03" => "30",
-            _ => throw new ArgumentException($"不支持的人员类型：{personType}（仅支持 01/02/03）")
-        };
     }
 
     /// <summary>
@@ -71,16 +60,10 @@ namespace DahuaMachineDocking.Sdk
         public string DeviceSn { get; set; } = string.Empty;
 
         /// <summary>
-        /// 人员类型：01=学生/幼儿，02=家长，03=职工
+        /// 设备侧用户 ID（由调用方自行拼装）——必填
         /// </summary>
-        [Required(AllowEmptyStrings = false, ErrorMessage = "人员类型 PersonType 必填")]
-        public string PersonType { get; set; } = string.Empty;
-
-        /// <summary>
-        /// 平台人员 ID
-        /// </summary>
-        [Range(1, int.MaxValue, ErrorMessage = "平台人员 ID PersonId 必须大于 0")]
-        public int PersonId { get; set; }
+        [Required(AllowEmptyStrings = false, ErrorMessage = "设备用户 ID UserId 必填")]
+        public string UserId { get; set; } = string.Empty;
     }
 
     /// <summary>

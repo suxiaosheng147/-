@@ -35,7 +35,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.CardIssue, request.DeviceSn, request, cancellationToken);
             return Accepted(task, "卡下发任务已受理");
@@ -48,7 +47,6 @@ namespace DahuaMachineDocking.WebApi.Controllers
             CancellationToken cancellationToken)
         {
             ResolveDevice(request.DeviceSn);
-            ResolvePrefix(request.PersonType);
             EnsureBatchSize(request.Items.Count, _deviceOpsOptions.MaxBatchSize);
 
             var task = await Tasks.EnqueueAsync(DeviceTaskType.CardBatch, request.DeviceSn, request, cancellationToken);

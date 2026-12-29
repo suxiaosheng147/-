@@ -132,7 +132,7 @@
 
 ### 4.3 人员下发 `/api/access-control/persons`
 
-> 公共入参 `DeviceScopedRequest`：`deviceSn`（必填）、`personType`（必填，平台码 01/02/03 → 设备前缀 10/20/30）、`personId`（>0）。
+> 公共入参 `DeviceScopedRequest`：`deviceSn`（必填）、`userId`（必填，设备侧用户 ID，由调用方自行拼装）。
 
 | 方法 | 路由 | 入参 | 返回 | 用途 |
 |---|---|---|---|---|
@@ -144,7 +144,7 @@
 | POST | `/api/access-control/persons/permission` | Body `SetPersonPermissionRequest` | `ApiResponse<EnqueueTaskResult>` | **异步** 修改门权限 |
 
 `IssuePersonRequest` 在基类上追加：`personName`、`sex`（true 男/false 女）、`door`（门号，0-63）、`nTimeSectionNo?`（开门时段索引数组，最多 32 个、每项 0-63）、`code?`（幼儿编号）、`classId`。`door` 与 `nTimeSectionNo` 至少传一个，同时传时以 `nTimeSectionNo` 为准；设备下发写入 `nTimeSectionNo[0..N-1]`（对应门号列表）。
-`PersonBatchIssueRequest`：`deviceSn`、`personType`、`items: PersonBatchItem[]`（≥1）；`PersonBatchItem`：`personId`、`personName`、`sex?`、`door`、`nTimeSectionNo?`、`code?`、`classId`（`door` 与 `nTimeSectionNo` 至少传一个）。
+`PersonBatchIssueRequest`：`deviceSn`、`items: PersonBatchItem[]`（≥1）；`PersonBatchItem`：`userId`、`personName`、`sex?`、`door`、`nTimeSectionNo?`、`code?`、`classId`（`door` 与 `nTimeSectionNo` 至少传一个）。
 `SetPersonPermissionRequest`：追加 `personName?`、`doors: int[]`（≥1）、`timeSections?`、`specialDays?`、`firstEnterDoors?`、`validBeginTime?`、`validEndTime?`。
 
 `POST /persons/search` 说明：无过滤走设备侧真分页；有过滤（keyword / employeeNos / personType）按 `maxScanCount`（默认 1000，上限 5000）扫描内存过滤，结果可能截断，看 `truncated` 字段。
@@ -159,7 +159,7 @@
 | POST | `/api/access-control/cards/get` | Body `QueryCardRequest` | `ApiResponse<CardInfoModel>` | 同步查单卡（不存在抛 404） |
 | POST | `/api/access-control/cards/list` | Body `DeviceQueryRequest` | `ApiResponse<CardListResult>` | 同步列出全部卡 |
 
-`IssueCardRequest` 追加 `cardId`（必填）；`DeleteCardRequest`：`deviceSn`、`cardId`；`QueryCardRequest`：`deviceSn`、`cardId`；`DeviceQueryRequest`：`deviceSn`、`take`（默认 200，上限 1000）。`CardBatchItem`：`personId`、`cardId`。
+`IssueCardRequest` 追加 `cardId`（必填）；`DeleteCardRequest`：`deviceSn`、`cardId`；`QueryCardRequest`：`deviceSn`、`cardId`；`DeviceQueryRequest`：`deviceSn`、`take`（默认 200，上限 1000）。`CardBatchItem`：`userId`、`cardId`。
 
 `CardInfoModel` 关键字段：`deviceSn`、`deviceCardNo`（8 字节反序 16 进制）、`cardNo?`、`userId`、`cardType`、`status`、`exists`、`createTime?`、`error?`。
 
@@ -171,9 +171,9 @@
 | POST | `/api/access-control/faces/batch` | Body `FaceBatchIssueRequest` | `ApiResponse<EnqueueTaskResult>` | **异步** 批量下发 |
 | POST | `/api/access-control/faces/delete` | Body `DeleteFaceRequest` | `ApiResponse<EnqueueTaskResult>` | **异步** 删除人脸 |
 | POST | `/api/access-control/faces/get` | Body `QueryPersonRequest` | `ApiResponse<FaceInfoModel>` | 同步查人脸 |
-| POST | `/api/access-control/faces/download` | Body `QueryPersonRequest` | `IActionResult`（`image/jpeg`） | 下载人脸照片（文件名 `{szUserId}.jpg`；无数据 404 JSON，参数/设备失败 400 JSON） |
+| POST | `/api/access-control/faces/download` | Body `QueryPersonRequest` | `IActionResult`（`image/jpeg`） | 下载人脸照片（文件名 `{userId}.jpg`；无数据 404 JSON，参数/设备失败 400 JSON） |
 
-`IssueFaceRequest` 追加 `photoUrl`（必填，外网可访问）。`FaceBatchItem`：`personId`、`photoUrl`。`FaceInfoModel`：`deviceSn`、`userId`、`exists`、`photoCount`、`photoSizes: int[]`、`error?`。
+`IssueFaceRequest` 追加 `photoUrl`（必填，外网可访问）。`FaceBatchItem`：`userId`、`photoUrl`。`FaceInfoModel`：`deviceSn`、`userId`、`exists`、`photoCount`、`photoSizes: int[]`、`error?`。
 
 ### 4.6 门禁 `/api/access-control/doors`
 

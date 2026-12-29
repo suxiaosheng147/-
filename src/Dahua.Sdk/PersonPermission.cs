@@ -10,14 +10,6 @@ namespace DahuaMachineDocking.Sdk
     /// </summary>
     public class PersonPermission
     {
-        /// <summary>设备用户 ID（由调用方按平台规则拼装，如 10+PersonId+"-"+SN）</summary>
-        public string DeviceUserId { get; set; } = string.Empty;
-
-        /// <summary>设备侧人员类型前缀（10/20/30），姓名回填时用于元数据</summary>
-        public string UserType { get; set; } = string.Empty;
-        /// <summary>平台人员ID（用于拼装设备侧 userID）</summary>
-        public int PersonId { get; set; }
-
         /// <summary>人员姓名（留空时由服务层读取设备上的现有姓名，避免覆盖丢失）</summary>
         public string? Name { get; set; }
 

@@ -15,9 +15,8 @@ namespace DahuaMachineDocking.WebApi.Services
         {
             return new PersonData
             {
-                // 无平台 dataId，用人员ID回传，便于失败时定位
-                DataId = request.PersonId,
-                PersonId = request.PersonId,
+                // 无平台 dataId，保持 0
+                DataId = 0,
                 Name = request.PersonName?.Trim() ?? string.Empty,
                 Sex = request.Sex ?? true,
                 ClassId = request.ClassId,
@@ -37,8 +36,7 @@ namespace DahuaMachineDocking.WebApi.Services
         {
             return new PersonData
             {
-                DataId = request.PersonId,
-                PersonId = request.PersonId,
+                DataId = 0,
                 Method = PersonMethod.Delete,
             };
         }
