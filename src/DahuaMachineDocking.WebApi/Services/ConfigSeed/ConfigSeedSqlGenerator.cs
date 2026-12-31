@@ -180,7 +180,7 @@ namespace DahuaMachineDocking.WebApi.Services.ConfigSeed
             {
                 new RemoteServiceSeed(
                     ServiceName: Clamp(HostServiceName, ServiceNameLength),
-                    ServiceType: "API",
+                    ServiceType: "API.Dahua",
                     Environment: env,
                     Host: Clamp(host, HostLength),
                     Port: port,

@@ -52,6 +52,47 @@ namespace DahuaMachineDocking.WebApi.Controllers
             [FromQuery] string[]? serviceCode = null,
             [FromQuery] string? environment = null)
         {
+            var snapshot = BuildSnapshot(baseUrl, serviceCode, environment);
+            var script = _generator.BuildSqlServerScript(
+                snapshot,
+                $"GET {Request.Path}{Request.QueryString}",
+                DateTimeOffset.Now);
+
+            return Content(script, "text/plain; charset=utf-8");
+        }
+
+        /// <summary>
+        /// 返回与 <c>GET /api/config-seed/sql</c> 同源的种子数据模型（JSON）。
+        ///
+        /// <para>
+        /// 外包 <see cref="ApiResponse{T}"/>，<c>data</c> 为 <c>ConfigSeedSnapshot</c>：
+        /// <c>remoteServices</c>（<c>dbo.RemoteServiceConfig</c> 行数据）与
+        /// <c>apiUrls</c>（<c>dbo.ApiUrlConfig</c> 行数据）及归一化后的 <c>environment</c>。
+        /// 参数口径、过滤规则与 <c>GET sql</c> 完全一致，其他系统可直接消费 JSON 而不用解析 SQL 脚本。
+        /// </para>
+        /// </summary>
+        /// <param name="baseUrl">
+        /// 本服务对外基址，用于拆出 <c>RemoteServiceConfig</c> 的 <c>Host/Port/Protocol/IsSsl</c>，
+        /// 同时拼进 <c>ApiUrlConfig.FullUrl</c>；留空用当前请求的 <c>scheme://host</c>。
+        /// </param>
+        /// <param name="serviceCode">
+        /// 只导出指定服务分组，可重复传入（<c>?serviceCode=DEVICES&amp;serviceCode=EVENTS</c>）；留空导出全部。
+        /// </param>
+        /// <param name="environment">
+        /// 目标环境，只能是 <c>DEV</c> / <c>TEST</c> / <c>UAT</c> / <c>PROD</c>；
+        /// 留空按宿主环境名（<c>ASPNETCORE_ENVIRONMENT</c>）自动归一化。
+        /// </param>
+        /// <returns>种子数据模型（camelCase JSON）。</returns>
+        [HttpGet("model")]
+        public ActionResult<ApiResponse<ConfigSeedSnapshot>> GetModel(
+            [FromQuery] string? baseUrl = null,
+            [FromQuery] string[]? serviceCode = null,
+            [FromQuery] string? environment = null)
+            => Ok(ApiResponse<ConfigSeedSnapshot>.Ok(BuildSnapshot(baseUrl, serviceCode, environment)));
+
+        /// <summary>两个导出接口共用的参数校验与快照构建。</summary>
+        private ConfigSeedSnapshot BuildSnapshot(string? baseUrl, string[]? serviceCode, string? environment)
+        {
             if (!string.IsNullOrWhiteSpace(environment) && !ConfigSeedSqlGenerator.IsAllowedEnvironment(environment))
             {
                 throw new DahuaApiException(
@@ -59,14 +100,7 @@ namespace DahuaMachineDocking.WebApi.Controllers
                     StatusCodes.Status400BadRequest);
             }
 
-            var origin = ResolveBaseUrl(baseUrl);
-            var snapshot = _generator.Build(origin, serviceCode, environment);
-            var script = _generator.BuildSqlServerScript(
-                snapshot,
-                $"GET {Request.Path}{Request.QueryString}",
-                DateTimeOffset.Now);
-
-            return Content(script, "text/plain; charset=utf-8");
+            return _generator.Build(ResolveBaseUrl(baseUrl), serviceCode, environment);
         }
 
         /// <summary>本服务基址：未显式指定时用当前请求的 scheme://host。</summary>
